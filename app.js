@@ -12,7 +12,7 @@ const configured = /^https:\/\/[^ ]+\.supabase\.co\/?$/.test(SUPABASE_URL) && SU
 const sb = configured ? createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}) : null;
 let currentUser = null, page = 'home', selectedTournament = localStorage.getItem(storageTournament) || null;
 let data={profiles:[],clubs:[],players:[],tournaments:[],tournament_entries:[],matches:[],match_goals:[],transfer_offers:[],group_standings:[]};
-let busy=false, timer=null, notifications='';
+let busy=false, timer=null, notifications='', mobileMenuOpen=false;
 let coachEmailStatus={};
 let recoveryMode = new URLSearchParams(window.location.hash.slice(1)).get('type')==='recovery' || new URLSearchParams(window.location.search).get('type')==='recovery';
 const authCallbackError = new URLSearchParams(window.location.hash.slice(1)).get('error_description') || new URLSearchParams(window.location.search).get('error_description');
@@ -57,7 +57,7 @@ function navigationHtml(){
 }
 function appShell(content){return `<div class="layout">
 <aside class="sidebar"><div class="brand"><img src="${logo}" alt="Emblema oficial original da COPOLLGA"/><div><strong>COPOLLGA</strong><small>LIGA PES 2011</small></div></div>
-<div class="nav-caption">MENU DA LIGA</div><nav class="nav">
+<div class="nav-caption">MENU DA LIGA</div><button type="button" class="mobile-nav-toggle" data-action="mobileMenu" aria-controls="mobileNav" aria-expanded="${mobileMenuOpen}">☰ Menu da liga <span aria-hidden="true">${mobileMenuOpen?"▴":"▾"}</span></button><nav id="mobileNav" class="nav ${mobileMenuOpen?'mobile-open':''}">
 ${navigationHtml()}
 </nav><div class="side-footer"><span class="live-dot"></span> <strong>Base compartilhada</strong><p>Dados sincronizados pelo Supabase. Conexão obrigatória.</p><button class="button ghost block" data-action="refresh">↻ Atualizar agora</button></div></aside>
 <div class="main"><header class="topbar"><div class="top-title"><span class="eyebrow">COPOLLGA ONLINE</span><strong>${htmlEscape(({'home':'Painel da liga','coachPanel':'Painel do Técnico','notices':'Central de avisos','tournaments':'Campeonatos','matches':'Jogos e resultados','standings':'Classificação','scorers':'Artilharia','clubs':'Clubes e elencos','offers':'Mercado de transferências','rules':'Regulamento Oficial','stats':'Estatísticas dos clubes','compare':'Comparativo entre clubes','rivalries':'Rivalidades da COPOLLGA','records':'Recordes da COPOLLGA','champions':'Mural de Campeões','history':'Histórico do clube','ranking':'Pontuação histórica','admin':'Administração'})[page])}</strong></div><div class="profile"><button type="button" class="button small" data-action="nav" data-page="notices" aria-label="Abrir avisos da COPOLLGA" title="Abrir central de avisos">🔔 <span class="pill">${actionableNotices()}</span></button><span class="user-nick">${htmlEscape(person(currentUser.id).display_name)}</span><span class="profile-role">${isAdmin()?'Administrador':myClubs().length?'Técnico':'Acompanhamento'}</span><button class="button small" data-action="logout">Sair</button></div></header>
@@ -527,7 +527,8 @@ async function share(){const s=textReport();try{if(navigator.share){await naviga
 
 document.addEventListener('click',async event=>{const btn=event.target.closest('[data-action]');if(!btn)return;const action=btn.dataset.action;
 try{switch(action){
- case 'nav':page=btn.dataset.page;render();break;
+ case 'nav':page=btn.dataset.page;mobileMenuOpen=false;render();break;
+ case 'mobileMenu':mobileMenuOpen=!mobileMenuOpen;render();break;
  case 'openNotice':offerStatusFilter=['pendente','aceita','homologada','recusada'].includes(btn.dataset.status)?btn.dataset.status:'all';page='offers';render();break;
  case 'logout':await sb.auth.signOut();currentUser=null;renderAuth();break;
  case 'refresh':await loadData();inform('Dados atualizados.');break;
