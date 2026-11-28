@@ -13,6 +13,7 @@ const sb = configured ? createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth
 let currentUser = null, page = 'home', selectedTournament = localStorage.getItem(storageTournament) || null;
 let data={profiles:[],clubs:[],players:[],tournaments:[],tournament_entries:[],matches:[],match_goals:[],transfer_offers:[],group_standings:[]};
 let busy=false, timer=null, notifications='';
+let recoveryMode = new URLSearchParams(window.location.hash.slice(1)).get('type')==='recovery' || new URLSearchParams(window.location.search).get('type')==='recovery';
 const authCallbackError = new URLSearchParams(window.location.hash.slice(1)).get('error_description') || new URLSearchParams(window.location.search).get('error_description');
 let selectedClub='all', playerSearch='', offerFrom='', offerTo='', goalClub='';
 
@@ -90,7 +91,10 @@ function adminView(){if(!isAdmin())return notice('Apenas administradores.');retu
  ${notice('Os usuários criam a própria conta por e-mail. Para manter o sistema seguro, a primeira permissão de administrador deve ser concedida pelo SQL Editor do Supabase. Técnicos NÃO podem se promover a administradores.')}
  <section class="panel"><header class="panel-head"><h3>Responsáveis pelos clubes</h3></header><div class="panel-body"><div class="assign-grid">${data.clubs.map(c=>`<form class="assign-row" data-form="assignCoach"><span>${team(c.id,true)}</span><input type="hidden" name="club" value="${c.id}"/><select name="coach"><option value="">Sem técnico</option>${data.profiles.filter(p=>!p.is_admin).map(p=>`<option value="${p.id}" ${c.coach_id===p.id?'selected':''}>${htmlEscape(p.display_name)} (${p.id.slice(0,6)})</option>`).join('')}</select><button class="button xsmall" type="submit">Salvar</button></form>`).join('')}</div></div></section>`;}
 function render(){if(!currentUser)return renderAuth();const view=({home:homeView,tournaments:tournamentsView,matches:matchesView,standings:standingsView,scorers:scorersView,clubs:clubsView,offers:offersView,ranking:rankingView,admin:adminView})[page]||homeView;appRoot().innerHTML=appShell(view());}
-function renderAuth(){appRoot().innerHTML=`<div class="auth-page"><div class="auth-left"><img src="${logo}" alt="Emblema oficial original COPOLLGA"/><h1>A LIGA É NOSSA.</h1><p>Campeonatos. Clubes. Transferências. Um só lugar, em todos os celulares.</p></div><main class="auth-card"><span class="eyebrow">COPOLLGA 6.0 — ONLINE</span><h2>Entre para a liga</h2><p>Utilize sua conta. O administrador definirá qual clube você poderá gerenciar.</p><div class="auth-tabs"><button class="active" data-action="authTab" data-tab="login">Entrar</button><button data-action="authTab" data-tab="signup">Criar conta</button></div><form id="authForm"><div id="nameField" style="display:none"><label>Nome exibido<input name="displayName" placeholder="Seu nome" autocomplete="nickname"/></label></div><label>E-mail<input name="email" type="email" required autocomplete="email" placeholder="voce@exemplo.com" /></label><label>Senha<input name="password" type="password" required minlength="6" autocomplete="current-password" placeholder="Mínimo de 6 caracteres" /></label><input name="authMode" type="hidden" value="login"/><button type="submit" class="button gold block">Entrar na COPOLLGA</button></form><div class="auth-help" style="margin-top:13px;text-align:center"><button class="link-button" type="button" data-action="resendConfirmation">Não recebeu o e-mail? Reenviar confirmação</button></div><div class="caption">Após confirmar o e-mail, selecione Entrar. Se o link voltar a esta tela, tente entrar com sua senha. Suas credenciais são tratadas pelo Supabase Auth.</div></main></div>${alertHtml()}`;}
+function renderAuth(){appRoot().innerHTML=`<div class="auth-page"><div class="auth-left"><img src="${logo}" alt="Emblema oficial original COPOLLGA"/><h1>A LIGA É NOSSA.</h1><p>Campeonatos. Clubes. Transferências. Um só lugar, em todos os celulares.</p></div><main class="auth-card"><span class="eyebrow">COPOLLGA 6.0 — ONLINE</span><h2>Entre para a liga</h2><p>Utilize sua conta. O administrador definirá qual clube você poderá gerenciar.</p><div class="auth-tabs"><button class="active" data-action="authTab" data-tab="login">Entrar</button><button data-action="authTab" data-tab="signup">Criar conta</button></div><form id="authForm"><div id="nameField" style="display:none"><label>Nome exibido<input name="displayName" placeholder="Seu nome" autocomplete="nickname"/></label></div><label>E-mail<input name="email" type="email" required autocomplete="email" placeholder="voce@exemplo.com" /></label><label>Senha<input name="password" type="password" required minlength="6" autocomplete="current-password" placeholder="Mínimo de 6 caracteres" /></label><input name="authMode" type="hidden" value="login"/><button type="submit" class="button gold block">Entrar na COPOLLGA</button></form><div class="auth-help" style="margin-top:13px;text-align:center"><button class="link-button" type="button" data-action="resendConfirmation">Não recebeu o e-mail? Reenviar confirmação</button><div style="margin-top:8px"><button class="link-button" type="button" data-action="forgotPassword">Esqueci minha senha</button></div></div><div class="caption">Após confirmar o e-mail, selecione Entrar. Se o link voltar a esta tela, tente entrar com sua senha. Suas credenciais são tratadas pelo Supabase Auth.</div></main></div>${alertHtml()}`;}
+function renderPasswordReset(){
+ appRoot().innerHTML=`<div class="auth-page"><div class="auth-left"><img src="${logo}" alt="Emblema oficial original COPOLLGA"/><h1>REDEFINA SUA SENHA.</h1><p>Proteja sua conta e continue acompanhando a COPOLLGA.</p></div><main class="auth-card"><span class="eyebrow">COPOLLGA 6.0 — CONTA SEGURA</span><h2>Criar nova senha</h2><p>Use uma senha exclusiva com pelo menos 8 caracteres.</p><form id="resetPasswordForm" style="margin-top:18px"><label>Nova senha<input name="newPassword" type="password" required minlength="8" autocomplete="new-password" /></label><label>Confirme a nova senha<input name="confirmPassword" type="password" required minlength="8" autocomplete="new-password" /></label><button type="submit" class="button gold block">Salvar nova senha</button></form><div class="caption">Não compartilhe sua senha com ninguém, nem com o administrador da liga.</div></main></div>${alertHtml()}`;
+}
 function renderNotConfigured(){appRoot().innerHTML=`<main class="setup-page"><img src="${logo}" alt="Emblema oficial COPOLLGA"/><h1>COPOLLGA 6.0 — preparada para a internet</h1><p>O código está pronto para configurar. Ainda faltam as credenciais públicas do banco de dados do organizador.</p><section class="panel"><div class="panel-body"><h3>Para ativar</h3><ol><li>Crie um projeto no Supabase.</li><li>Execute os arquivos SQL da pasta <code>sql</code> na ordem indicada.</li><li>Abra <code>site/config.js</code> e preencha URL e chave pública.</li><li>Publique a pasta <code>site</code> numa hospedagem HTTPS.</li><li>Cadastre a conta administradora e atribua a permissão no SQL Editor.</li></ol><p><b>Não use a chave secreta service_role.</b> Leia <code>GUIA_INSTALACAO.md</code> no ZIP.</p></div></section></main>`;}
 function modal(content){const host=$('#modalHost'); if(host)host.innerHTML=`<div class="modal-overlay" data-action="closeModal"><div class="modal-card" role="dialog" aria-modal="true" onclick="event.stopPropagation()"><button class="modal-close" aria-label="Fechar" data-action="closeModal">✕</button>${content}</div></div>`;}
 function closeModal(){const host=$('#modalHost');if(host)host.innerHTML='';}
@@ -121,6 +125,33 @@ function authErrorMessage(error){
  if(error?.code==='over_email_send_rate_limit'||error?.status===429)return 'Muitas solicitações de e-mail. Aguarde alguns minutos antes de tentar novamente.';
  if(error?.code==='invalid_credentials')return 'E-mail ou senha incorretos. Confira seus dados.';
  return error?.message||'Não foi possível realizar a autenticação.';
+}
+async function requestPasswordReset(){
+ const form=$('#authForm'),email=form?.elements.email.value.trim();
+ if(!email||!form.elements.email.checkValidity())return inform('Informe seu e-mail no campo acima antes de solicitar a recuperação.','error');
+ const button=document.querySelector('[data-action="forgotPassword"]');
+ if(button)button.disabled=true;
+ try{
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});
+  if(error)throw error;
+  inform('Se o endereço estiver cadastrado, você receberá instruções para criar outra senha. Verifique também o spam.');
+ }catch(error){inform(authErrorMessage(error),'error');}
+ finally{if(button)button.disabled=false;}
+}
+async function saveNewPassword(form){
+ const password=form.elements.newPassword.value,confirmation=form.elements.confirmPassword.value;
+ if(password.length<8)return inform('A senha deve ter pelo menos 8 caracteres.','error');
+ if(password!==confirmation)return inform('As duas senhas precisam ser iguais.','error');
+ const button=form.querySelector('button[type="submit"]');if(button)button.disabled=true;
+ try{
+  const {error}=await sb.auth.updateUser({password});
+  if(error)throw error;
+  recoveryMode=false;
+  const {error:signOutError}=await sb.auth.signOut();
+  if(signOutError)throw signOutError;
+  currentUser=null;renderAuth();inform('Senha atualizada! Entre com seu e-mail e sua nova senha.');
+ }catch(error){inform(authErrorMessage(error),'error');}
+ finally{if(button)button.disabled=false;}
 }
 async function resendConfirmation(){
  const form=$('#authForm'), email=form?.elements.email.value.trim();
@@ -186,6 +217,7 @@ try{switch(action){
  case 'approveOffer':if(confirm('Homologar e movimentar os jogadores entre os clubes?'))await request(()=>sb.rpc('homologate_transfer',{p_offer:btn.dataset.id}),'Transferência homologada.');break;
  case 'deleteGoal':if(confirm('Apagar este registro de gols?')){await request(()=>sb.from('match_goals').delete().eq('match_id',btn.dataset.match).eq('player_id',btn.dataset.player),'Gols apagados.');closeModal();}break;
  case 'resendConfirmation':await resendConfirmation();break;
+  case 'forgotPassword':await requestPasswordReset();break;
   case 'authTab':{const signup=btn.dataset.tab==='signup';$('#authForm').elements.authMode.value=signup?'signup':'login';$('#nameField').style.display=signup?'block':'none';document.querySelectorAll('.auth-tabs button').forEach(x=>x.classList.toggle('active',x===btn));$('#authForm button[type="submit"]').textContent=signup?'Criar minha conta':'Entrar na COPOLLGA';break;}
  }}catch(e){inform(e.message,'error');}
 });
@@ -198,6 +230,7 @@ else if(target.id==='goalClub'){const select=$('#goalPlayer');if(select)select.i
 document.addEventListener('input',event=>{if(event.target.id==='searchPlayers'){playerSearch=event.target.value;const at=event.target.selectionStart;render();const next=$('#searchPlayers');if(next){next.focus();next.setSelectionRange(at,at);}}});
 document.addEventListener('submit',async event=>{const form=event.target;if(!(form instanceof HTMLFormElement))return;const formId=form.getAttribute('id')||'';if(!formId&&!form.dataset.form)return;event.preventDefault();
 if(formId==='authForm'){await handleAuthentication(form);return;}
+ if(formId==='resetPasswordForm'){await saveNewPassword(form);return;}
 if(!currentUser)return;
 if(formId==='createTournamentForm'){await createTourney(form);return;}
 if(formId==='scoreForm'){await saveResult(form);return;}
@@ -220,11 +253,12 @@ await request(()=>sb.from('clubs').update({coach_id:coachId}).eq('id',clubId),'T
 
 async function boot(){if(!configured){renderNotConfigured();return;}
 try{const {data:{session},error}=await sb.auth.getSession();if(error)throw error;currentUser=session?.user||null;
-if(currentUser)await loadData();else{renderAuth();if(authCallbackError)inform('Falha na confirmação: '+authCallbackError+'. Peça um novo link de confirmação.','error');}
+if(recoveryMode&&currentUser)renderPasswordReset();else if(currentUser)await loadData();else{renderAuth();if(authCallbackError)inform('Falha na confirmação: '+authCallbackError+'. Peça um novo link de confirmação.','error');}
 if(authCallbackError)window.history.replaceState(null,'',window.location.pathname);
 sb.auth.onAuthStateChange((event,session)=>{
- if(event==='SIGNED_OUT'){currentUser=null;data={profiles:[],clubs:[],players:[],tournaments:[],tournament_entries:[],matches:[],match_goals:[],transfer_offers:[],group_standings:[]};renderAuth();}
- if(event==='SIGNED_IN'&&session?.user){
+ if(event==='SIGNED_OUT'){currentUser=null;recoveryMode=false;data={profiles:[],clubs:[],players:[],tournaments:[],tournament_entries:[],matches:[],match_goals:[],transfer_offers:[],group_standings:[]};renderAuth();}
+ if(event==='PASSWORD_RECOVERY'){recoveryMode=true;currentUser=session?.user||null;renderPasswordReset();return;}
+ if(event==='SIGNED_IN'&&session?.user&&!recoveryMode){
   // Consulte o banco fora do callback de autenticação para evitar travamento da biblioteca.
   setTimeout(()=>{if(session.user.id!==currentUser?.id){currentUser=session.user;loadData();}},0);
  }
