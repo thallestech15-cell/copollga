@@ -16,7 +16,7 @@ let busy=false, timer=null, notifications='';
 let coachEmailStatus={};
 let recoveryMode = new URLSearchParams(window.location.hash.slice(1)).get('type')==='recovery' || new URLSearchParams(window.location.search).get('type')==='recovery';
 const authCallbackError = new URLSearchParams(window.location.hash.slice(1)).get('error_description') || new URLSearchParams(window.location.search).get('error_description');
-let selectedClub='all', playerSearch='', offerFrom='', offerTo='', goalClub='';
+let selectedClub='all', playerSearch='', offerFrom='', offerTo='', goalClub='', offerStatusFilter='all';
 
 function inform(message,kind='ok') {
  notifications=message;
@@ -86,8 +86,27 @@ ${statsTiles([['+5','Campeão'],['+3','Vice-campeão'],['+2','Terceiro lugar'],[
 <section class="panel"><header class="panel-head"><h3>Ranking histórico</h3></header><div class="table-overflow"><table><thead><tr><th>#</th><th>Clube</th><th>Pontos</th><th>🥇</th><th>🥈</th><th>🥉</th><th>🍽️</th></tr></thead><tbody>${rankingStats().map((x,i)=>`<tr><td>${i+1}º</td><td>${team(x.club.id,true)}</td><td><b>${x.points}</b></td><td>${x.first}</td><td>${x.second}</td><td>${x.third}</td><td>${x.lavagens}</td></tr>`).join('')}</tbody></table></div></section>`;}
 function offersView(){const mine=myClubs();if(!offerFrom||(!isAdmin()&&!mine.some(c=>c.id===offerFrom)))offerFrom=isAdmin()?data.clubs[0]?.id:mine[0]?.id; if(!offerTo||offerTo===offerFrom)offerTo=data.clubs.find(c=>c.id!==offerFrom)?.id;
  const source=data.players.filter(p=>p.club_id===offerFrom);const target=data.players.filter(p=>p.club_id===offerTo);
+
+ const officialOffers=data.transfer_offers.filter(o=>!o.is_test);
+ const offerStatuses=[
+  ['all','Todas'],['pendente','Aguardando resposta'],['aceita','Aguardando homologação'],
+  ['homologada','Homologadas'],['recusada','Recusadas']
+ ];
+ const countStatus=status=>officialOffers.filter(o=>o.status===status).length;
+ const offerOverview=statsTiles([
+  [countStatus('pendente'),'Aguardando resposta'],
+  [countStatus('aceita'),'Aguardando homologação'],
+  [countStatus('homologada'),'Homologadas'],
+  [countStatus('recusada'),'Recusadas']
+ ]);
+ const offerFilters='<div class="button-row" role="group" aria-label="Filtrar negociações" style="margin:0 0 14px">'+offerStatuses.map(([status,label])=>
+  '<button type="button" class="button xsmall '+(offerStatusFilter===status?'gold':'')+'" data-action="offerFilter" data-status="'+status+'" aria-pressed="'+(offerStatusFilter===status)+'">'+label+' ('+(status==='all'?officialOffers.length:countStatus(status))+')</button>'
+ ).join('')+'</div>';
+ const adminPendingNotice=isAdmin()&&countStatus('aceita')>0
+  ?notice('Atenção: '+countStatus('aceita')+' proposta(s) aceita(s) aguardam sua homologação. Confira os detalhes antes de movimentar os elencos.')
+  :'';
  const proposalForm=canSendOffer()?`<section class="panel"><header class="panel-head"><h3>Nova proposta</h3></header><form id="newOfferForm" class="panel-body"><div class="form-grid"><label>Seu clube <select id="offerFrom" name="from" ${isAdmin()?'':'disabled'}>${(isAdmin()?data.clubs:mine).map(c=>`<option value="${c.id}" ${c.id===offerFrom?'selected':''}>${htmlEscape(c.name)}</option>`).join('')}</select></label><label>Clube destinatário<select id="offerTo" name="to">${data.clubs.filter(c=>c.id!==offerFrom).map(c=>`<option value="${c.id}" ${c.id===offerTo?'selected':''}>${htmlEscape(c.name)}</option>`).join('')}</select></label><label>Jogador oferecido<select name="player" required>${source.map(p=>`<option value="${p.id}">${htmlEscape(p.name)}</option>`).join('')}</select></label><label>Jogador recebido (opcional para troca)<select name="swap"><option value="">Sem troca — transferência direta</option>${target.map(p=>`<option value="${p.id}">${htmlEscape(p.name)}</option>`).join('')}</select></label></div><button class="button gold" type="submit">Enviar proposta</button><p class="muted small">A proposta só altera os elencos após aceite do clube destinatário e homologação da administração.</p></form></section>`:'';
- return `${sectionTitle('Mercado de transferências','Técnico envia → destinatário responde → administração homologa.')}${proposalForm}<section class="panel"><header class="panel-head"><h3>Negociações</h3></header><div class="stack-list">${data.transfer_offers.filter(o=>!o.is_test).slice().sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(o=>{const receiver=myClubs().some(c=>c.id===o.to_club_id);return `<div class="offer-row"><div><strong>${htmlEscape(player(o.player_id).name)}</strong> ${o.swap_player_id?`⇄ <strong>${htmlEscape(player(o.swap_player_id).name)}</strong>`:'→ transferência'}<small>${htmlEscape(club(o.from_club_id).name)} → ${htmlEscape(club(o.to_club_id).name)} • ${new Date(o.created_at).toLocaleDateString('pt-BR')}</small></div><div class="button-row">${badge(o.status)}${o.status==='pendente'&&(receiver||isAdmin())?`<button class="button xsmall" data-action="respondOffer" data-id="${o.id}" data-accept="true">Aceitar</button><button class="button xsmall" data-action="respondOffer" data-id="${o.id}" data-accept="false">Recusar</button>`:''}${o.status==='aceita'&&isAdmin()?`<button class="button gold xsmall" data-action="approveOffer" data-id="${o.id}">Homologar</button>`:''}</div></div>`}).join('')||notice('Nenhuma transferência proposta.')}</div></section>`;}
+ return `${sectionTitle('Mercado de transferências','Técnico envia → destinatário responde → administração homologa.')}${offerOverview}${adminPendingNotice}${proposalForm}<section class="panel"><header class="panel-head"><h3>Negociações por situação</h3><span class="muted small">${officialOffers.length} no total</span></header><div class="panel-body">${offerFilters}<p class="muted small">Os elencos só mudam depois da homologação pela administração.</p></div><div class="stack-list">${officialOffers.filter(o=>offerStatusFilter==='all'||o.status===offerStatusFilter).slice().sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(o=>{const receiver=myClubs().some(c=>c.id===o.to_club_id);return `<div class="offer-row"><div><strong>${htmlEscape(player(o.player_id).name)}</strong> ${o.swap_player_id?`⇄ <strong>${htmlEscape(player(o.swap_player_id).name)}</strong>`:'→ transferência'}<small>${htmlEscape(club(o.from_club_id).name)} → ${htmlEscape(club(o.to_club_id).name)} • ${new Date(o.created_at).toLocaleDateString('pt-BR')}</small></div><div class="button-row">${badge(o.status)}${o.status==='pendente'&&(receiver||isAdmin())?`<button class="button xsmall" data-action="respondOffer" data-id="${o.id}" data-accept="true">Aceitar</button><button class="button xsmall" data-action="respondOffer" data-id="${o.id}" data-accept="false">Recusar</button>`:''}${o.status==='aceita'&&isAdmin()?`<button class="button gold xsmall" data-action="approveOffer" data-id="${o.id}">Homologar</button>`:''}</div></div>`}).join('')||notice(offerStatusFilter==='all'?'Nenhuma transferência proposta.':'Nenhuma negociação nesta situação.')}</div></section>`;}
 function adminView(){if(!isAdmin())return notice('Apenas administradores.');
  const coaches=data.profiles.filter(p=>!p.is_admin);
  const assigned=data.clubs.filter(c=>Boolean(c.coach_id));
@@ -231,7 +250,8 @@ try{switch(action){
  case 'goal':editGoals(btn.dataset.id);break;
  case 'closeModal':closeModal();break;
  case 'share':await share();break;
- case 'respondOffer':await request(()=>sb.rpc('respond_transfer',{p_offer:btn.dataset.id,p_accept:btn.dataset.accept==='true'}),'Resposta registrada.');break;
+ case 'offerFilter':offerStatusFilter=btn.dataset.status;render();break;
+  case 'respondOffer':await request(()=>sb.rpc('respond_transfer',{p_offer:btn.dataset.id,p_accept:btn.dataset.accept==='true'}),'Resposta registrada.');break;
  case 'approveOffer':if(confirm('Homologar e movimentar os jogadores entre os clubes?'))await request(()=>sb.rpc('homologate_transfer',{p_offer:btn.dataset.id}),'Transferência homologada.');break;
  case 'deleteGoal':if(confirm('Apagar este registro de gols?')){await request(()=>sb.from('match_goals').delete().eq('match_id',btn.dataset.match).eq('player_id',btn.dataset.player),'Gols apagados.');closeModal();}break;
  case 'resendConfirmation':await resendConfirmation();break;
