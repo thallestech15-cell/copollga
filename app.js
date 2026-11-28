@@ -13,6 +13,7 @@ const sb = configured ? createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth
 let currentUser = null, page = 'home', selectedTournament = localStorage.getItem(storageTournament) || null;
 let data={profiles:[],clubs:[],players:[],tournaments:[],tournament_entries:[],matches:[],match_goals:[],transfer_offers:[],group_standings:[]};
 let busy=false, timer=null, notifications='';
+const authCallbackError = new URLSearchParams(window.location.hash.slice(1)).get('error_description') || new URLSearchParams(window.location.search).get('error_description');
 let selectedClub='all', playerSearch='', offerFrom='', offerTo='', goalClub='';
 
 function inform(message,kind='ok') {
@@ -89,7 +90,7 @@ function adminView(){if(!isAdmin())return notice('Apenas administradores.');retu
  ${notice('Os usuários criam a própria conta por e-mail. Para manter o sistema seguro, a primeira permissão de administrador deve ser concedida pelo SQL Editor do Supabase. Técnicos NÃO podem se promover a administradores.')}
  <section class="panel"><header class="panel-head"><h3>Responsáveis pelos clubes</h3></header><div class="panel-body"><div class="assign-grid">${data.clubs.map(c=>`<form class="assign-row" data-form="assignCoach"><span>${team(c.id,true)}</span><input type="hidden" name="club" value="${c.id}"/><select name="coach"><option value="">Sem técnico</option>${data.profiles.filter(p=>!p.is_admin).map(p=>`<option value="${p.id}" ${c.coach_id===p.id?'selected':''}>${htmlEscape(p.display_name)} (${p.id.slice(0,6)})</option>`).join('')}</select><button class="button xsmall" type="submit">Salvar</button></form>`).join('')}</div></div></section>`;}
 function render(){if(!currentUser)return renderAuth();const view=({home:homeView,tournaments:tournamentsView,matches:matchesView,standings:standingsView,scorers:scorersView,clubs:clubsView,offers:offersView,ranking:rankingView,admin:adminView})[page]||homeView;appRoot().innerHTML=appShell(view());}
-function renderAuth(){appRoot().innerHTML=`<div class="auth-page"><div class="auth-left"><img src="${logo}" alt="Emblema oficial original COPOLLGA"/><h1>A LIGA É NOSSA.</h1><p>Campeonatos. Clubes. Transferências. Um só lugar, em todos os celulares.</p></div><main class="auth-card"><span class="eyebrow">COPOLLGA 6.0 — ONLINE</span><h2>Entre para a liga</h2><p>Utilize sua conta. O administrador definirá qual clube você poderá gerenciar.</p><div class="auth-tabs"><button class="active" data-action="authTab" data-tab="login">Entrar</button><button data-action="authTab" data-tab="signup">Criar conta</button></div><form id="authForm"><div id="nameField" style="display:none"><label>Nome exibido<input name="displayName" placeholder="Seu nome" autocomplete="nickname"/></label></div><label>E-mail<input name="email" type="email" required autocomplete="email" placeholder="voce@exemplo.com" /></label><label>Senha<input name="password" type="password" required minlength="6" autocomplete="current-password" placeholder="Mínimo de 6 caracteres" /></label><input name="authMode" type="hidden" value="login"/><button type="submit" class="button gold block">Entrar na COPOLLGA</button></form><div class="caption">Suas credenciais são tratadas pelo Supabase Auth, não pelo ChatGPT. Acesso online exige conexão.</div></main></div>${alertHtml()}`;}
+function renderAuth(){appRoot().innerHTML=`<div class="auth-page"><div class="auth-left"><img src="${logo}" alt="Emblema oficial original COPOLLGA"/><h1>A LIGA É NOSSA.</h1><p>Campeonatos. Clubes. Transferências. Um só lugar, em todos os celulares.</p></div><main class="auth-card"><span class="eyebrow">COPOLLGA 6.0 — ONLINE</span><h2>Entre para a liga</h2><p>Utilize sua conta. O administrador definirá qual clube você poderá gerenciar.</p><div class="auth-tabs"><button class="active" data-action="authTab" data-tab="login">Entrar</button><button data-action="authTab" data-tab="signup">Criar conta</button></div><form id="authForm"><div id="nameField" style="display:none"><label>Nome exibido<input name="displayName" placeholder="Seu nome" autocomplete="nickname"/></label></div><label>E-mail<input name="email" type="email" required autocomplete="email" placeholder="voce@exemplo.com" /></label><label>Senha<input name="password" type="password" required minlength="6" autocomplete="current-password" placeholder="Mínimo de 6 caracteres" /></label><input name="authMode" type="hidden" value="login"/><button type="submit" class="button gold block">Entrar na COPOLLGA</button></form><div class="auth-help" style="margin-top:13px;text-align:center"><button class="link-button" type="button" data-action="resendConfirmation">Não recebeu o e-mail? Reenviar confirmação</button></div><div class="caption">Após confirmar o e-mail, selecione Entrar. Se o link voltar a esta tela, tente entrar com sua senha. Suas credenciais são tratadas pelo Supabase Auth.</div></main></div>${alertHtml()}`;}
 function renderNotConfigured(){appRoot().innerHTML=`<main class="setup-page"><img src="${logo}" alt="Emblema oficial COPOLLGA"/><h1>COPOLLGA 6.0 — preparada para a internet</h1><p>O código está pronto para configurar. Ainda faltam as credenciais públicas do banco de dados do organizador.</p><section class="panel"><div class="panel-body"><h3>Para ativar</h3><ol><li>Crie um projeto no Supabase.</li><li>Execute os arquivos SQL da pasta <code>sql</code> na ordem indicada.</li><li>Abra <code>site/config.js</code> e preencha URL e chave pública.</li><li>Publique a pasta <code>site</code> numa hospedagem HTTPS.</li><li>Cadastre a conta administradora e atribua a permissão no SQL Editor.</li></ol><p><b>Não use a chave secreta service_role.</b> Leia <code>GUIA_INSTALACAO.md</code> no ZIP.</p></div></section></main>`;}
 function modal(content){const host=$('#modalHost'); if(host)host.innerHTML=`<div class="modal-overlay" data-action="closeModal"><div class="modal-card" role="dialog" aria-modal="true" onclick="event.stopPropagation()"><button class="modal-close" aria-label="Fechar" data-action="closeModal">✕</button>${content}</div></div>`;}
 function closeModal(){const host=$('#modalHost');if(host)host.innerHTML='';}
@@ -115,6 +116,24 @@ async function loadData(shouldRender=true){if(!sb||!currentUser)return;if(busy)r
  }catch(error){if(!$('#toast')){appRoot().innerHTML=`<main class="setup-page"><h2>Falha ao conectar ao banco</h2><p>${htmlEscape(error.message)}</p><p>Confira se o SQL foi executado e se a chave pública corresponde a este projeto.</p><button class="button" onclick="location.reload()">Tentar novamente</button></main>`;}else inform('Falha ao consultar o banco: '+error.message,'error');}
  finally{busy=false;}
 }
+function authErrorMessage(error){
+ if(error?.code==='email_not_confirmed')return 'E-mail não confirmado. Verifique o link mais recente ou clique em Reenviar confirmação.';
+ if(error?.code==='over_email_send_rate_limit'||error?.status===429)return 'Muitas solicitações de e-mail. Aguarde alguns minutos antes de tentar novamente.';
+ if(error?.code==='invalid_credentials')return 'E-mail ou senha incorretos. Confira seus dados.';
+ return error?.message||'Não foi possível realizar a autenticação.';
+}
+async function resendConfirmation(){
+ const form=$('#authForm'), email=form?.elements.email.value.trim();
+ if(!email||!form.elements.email.checkValidity())return inform('Informe um e-mail válido no campo acima antes de solicitar a confirmação.','error');
+ const button=document.querySelector('[data-action="resendConfirmation"]');
+ if(button)button.disabled=true;
+ try{
+  const {error}=await sb.auth.resend({type:'signup',email,options:{emailRedirectTo:window.location.origin+window.location.pathname}});
+  if(error)throw error;
+  inform('Solicitação recebida. Se a conta estiver pendente, verifique o e-mail mais recente e a pasta de spam.');
+ }catch(error){inform(authErrorMessage(error),'error');}
+ finally{if(button)button.disabled=false;}
+}
 async function handleAuthentication(form){const mode=form.elements.authMode.value;
 const email=form.elements.email.value.trim(), password=form.elements.password.value;
 if(!email||password.length<6)return inform('Preencha e-mail e senha de pelo menos 6 caracteres.','error');
@@ -123,7 +142,7 @@ try{if(mode==='signup'){
  const {data:result,error}=await sb.auth.signUp({email,password,options:{data:{display_name:displayName},emailRedirectTo:window.location.origin+window.location.pathname}});if(error)throw error;
  inform(result.session?'Conta criada e autenticada.':'Conta solicitada! Confirme seu e-mail e depois entre.');
 }else{const {data:result,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;currentUser=result.user;await loadData();}
-}catch(e){inform(e.message,'error');}}
+}catch(e){inform(authErrorMessage(e),'error');}}
 async function request(fn,successText){try{const result=await fn();if(result?.error)throw result.error;await loadData();if(successText)inform(successText);return result?.data ?? true;}catch(e){inform(e.message,'error');return null;}}
 async function saveResult(form){const m=data.matches.find(x=>x.id===form.elements.id.value);if(!m)return;const h=Number(form.elements.home.value),a=Number(form.elements.away.value);
 if(!Number.isInteger(h)||!Number.isInteger(a)||h<0||a<0||h>99||a>99)return inform('Informe placares entre 0 e 99.','error');
@@ -166,7 +185,8 @@ try{switch(action){
  case 'respondOffer':await request(()=>sb.rpc('respond_transfer',{p_offer:btn.dataset.id,p_accept:btn.dataset.accept==='true'}),'Resposta registrada.');break;
  case 'approveOffer':if(confirm('Homologar e movimentar os jogadores entre os clubes?'))await request(()=>sb.rpc('homologate_transfer',{p_offer:btn.dataset.id}),'Transferência homologada.');break;
  case 'deleteGoal':if(confirm('Apagar este registro de gols?')){await request(()=>sb.from('match_goals').delete().eq('match_id',btn.dataset.match).eq('player_id',btn.dataset.player),'Gols apagados.');closeModal();}break;
- case 'authTab':{const signup=btn.dataset.tab==='signup';$('#authForm').elements.authMode.value=signup?'signup':'login';$('#nameField').style.display=signup?'block':'none';document.querySelectorAll('.auth-tabs button').forEach(x=>x.classList.toggle('active',x===btn));$('#authForm button[type="submit"]').textContent=signup?'Criar minha conta':'Entrar na COPOLLGA';break;}
+ case 'resendConfirmation':await resendConfirmation();break;
+  case 'authTab':{const signup=btn.dataset.tab==='signup';$('#authForm').elements.authMode.value=signup?'signup':'login';$('#nameField').style.display=signup?'block':'none';document.querySelectorAll('.auth-tabs button').forEach(x=>x.classList.toggle('active',x===btn));$('#authForm button[type="submit"]').textContent=signup?'Criar minha conta':'Entrar na COPOLLGA';break;}
  }}catch(e){inform(e.message,'error');}
 });
 
@@ -200,10 +220,14 @@ await request(()=>sb.from('clubs').update({coach_id:coachId}).eq('id',clubId),'T
 
 async function boot(){if(!configured){renderNotConfigured();return;}
 try{const {data:{session},error}=await sb.auth.getSession();if(error)throw error;currentUser=session?.user||null;
-if(currentUser)await loadData();else renderAuth();
-sb.auth.onAuthStateChange(async(event,session)=>{
+if(currentUser)await loadData();else{renderAuth();if(authCallbackError)inform('Falha na confirmação: '+authCallbackError+'. Peça um novo link de confirmação.','error');}
+if(authCallbackError)window.history.replaceState(null,'',window.location.pathname);
+sb.auth.onAuthStateChange((event,session)=>{
  if(event==='SIGNED_OUT'){currentUser=null;data={profiles:[],clubs:[],players:[],tournaments:[],tournament_entries:[],matches:[],match_goals:[],transfer_offers:[],group_standings:[]};renderAuth();}
- if(event==='SIGNED_IN'&&session?.user&&session.user.id!==currentUser?.id){currentUser=session.user;await loadData();}
+ if(event==='SIGNED_IN'&&session?.user){
+  // Consulte o banco fora do callback de autenticação para evitar travamento da biblioteca.
+  setTimeout(()=>{if(session.user.id!==currentUser?.id){currentUser=session.user;loadData();}},0);
+ }
 });
 timer=setInterval(()=>{if(currentUser&&document.visibilityState==='visible'&&!$('#modalHost')?.children?.length&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName)){loadData();}},30000);
 }catch(e){appRoot().innerHTML=`<main class="setup-page"><h2>Erro ao conectar</h2><p>${htmlEscape(e.message)}</p><p>Verifique site/config.js e a configuração do Supabase.</p></main>`;}}
