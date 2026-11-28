@@ -40,10 +40,25 @@ function crest(id,size='') {
 function team(id,small=false){return `<span class="team ${small?'small-team':''}">${crest(id,small?'tiny':'')}<span>${htmlEscape(club(id).name)}</span></span>`;}
 function alertHtml(){return '<div id="toast" class="toast" role="status" aria-live="polite"></div>';}
 const appRoot=()=>$('#root');
+const navigationGroups=[
+ {title:'Principal',items:[['home','house','Início'],['coachPanel','coach','Meu clube'],['notices','bell','Avisos']]},
+ {title:'Campeonatos',items:[['tournaments','calendar-days','Campeonatos'],['matches','swords','Partidas'],['standings','list-ordered','Classificação'],['scorers','goal','Artilharia'],['champions','trophy','Campeões'],['ranking','trophy','Ranking 5 • 3 • 2']]},
+ {title:'Clubes e mercado',items:[['clubs','shield','Clubes e elencos'],['offers','arrow-left-right','Transferências']]},
+ {title:'Estatísticas',items:[['stats','stats','Estatísticas'],['compare','compare','Comparar clubes'],['rivalries','compare','Rivalidades'],['records','trophy','Recordes']]},
+ {title:'Informações',items:[['rules','rules','Regulamento'],['admin','settings','Administração']]}
+];
+const navigationIcons={house:'⌂',coach:'👤',bell:'🔔','calendar-days':'▤',swords:'⚔',rules:'📜',stats:'📊',compare:'⚔️','list-ordered':'☷',goal:'⚽',shield:'⬡','arrow-left-right':'⇄',trophy:'🏆',settings:'⚙'};
+function navigationHtml(){
+ return navigationGroups.map(group=>{
+  const links=group.items.filter(([key])=>key!=='admin'||isAdmin());
+  if(!links.length)return '';
+  return `<div class="nav-group" role="group" aria-label="${htmlEscape(group.title)}"><span class="nav-section-title">${htmlEscape(group.title)}</span>${links.map(([key,sym,label])=>`<button type="button" class="nav-button ${page===key?'active':''}" data-action="nav" data-page="${key}"><span class="nav-icon">${navigationIcons[sym]}</span>${label}${key==='notices'&&actionableNotices()?` <span class='pill'>${actionableNotices()}</span>`:''}</button>`).join('')}</div>`;
+ }).join('');
+}
 function appShell(content){return `<div class="layout">
 <aside class="sidebar"><div class="brand"><img src="${logo}" alt="Emblema oficial original da COPOLLGA"/><div><strong>COPOLLGA</strong><small>LIGA PES 2011</small></div></div>
 <div class="nav-caption">MENU DA LIGA</div><nav class="nav">
-${[['home','house','Início'],['coachPanel','coach','Meu clube'],['notices','bell','Avisos'],['tournaments','calendar-days','Campeonatos'],['matches','swords','Partidas'],['standings','list-ordered','Classificação'],['scorers','goal','Artilharia'],['clubs','shield','Clubes e elencos'],['offers','arrow-left-right','Transferências'],['rules','rules','Regulamento'],['stats','stats','Estatísticas'],['compare','compare','Comparar clubes'],['rivalries','compare','Rivalidades'],['records','trophy','Recordes'],['champions','trophy','Campeões'],['ranking','trophy','Ranking 5 • 3 • 2'],['admin','settings','Administração']].filter(x=>x[0]!=='admin'||isAdmin()).map(([key,sym,label])=>`<button class="nav-button ${page===key?'active':''}" data-action="nav" data-page="${key}"><span class="nav-icon">${({house:'⌂',coach:'👤',bell:'🔔','calendar-days':'▤',swords:'⚔',rules:'📜',stats:'📊',compare:'⚔️','list-ordered':'☷',goal:'⚽',shield:'⬡','arrow-left-right':'⇄',trophy:'🏆',settings:'⚙'})[sym]}</span>${label}${key==='notices'&&actionableNotices()?` <span class='pill'>${actionableNotices()}</span>`:''}</button>`).join('')}
+${navigationHtml()}
 </nav><div class="side-footer"><span class="live-dot"></span> <strong>Base compartilhada</strong><p>Dados sincronizados pelo Supabase. Conexão obrigatória.</p><button class="button ghost block" data-action="refresh">↻ Atualizar agora</button></div></aside>
 <div class="main"><header class="topbar"><div class="top-title"><span class="eyebrow">COPOLLGA ONLINE</span><strong>${htmlEscape(({'home':'Painel da liga','coachPanel':'Painel do Técnico','notices':'Central de avisos','tournaments':'Campeonatos','matches':'Jogos e resultados','standings':'Classificação','scorers':'Artilharia','clubs':'Clubes e elencos','offers':'Mercado de transferências','rules':'Regulamento Oficial','stats':'Estatísticas dos clubes','compare':'Comparativo entre clubes','rivalries':'Rivalidades da COPOLLGA','records':'Recordes da COPOLLGA','champions':'Mural de Campeões','history':'Histórico do clube','ranking':'Pontuação histórica','admin':'Administração'})[page])}</strong></div><div class="profile"><button type="button" class="button small" data-action="nav" data-page="notices" aria-label="Abrir avisos da COPOLLGA" title="Abrir central de avisos">🔔 <span class="pill">${actionableNotices()}</span></button><span class="user-nick">${htmlEscape(person(currentUser.id).display_name)}</span><span class="profile-role">${isAdmin()?'Administrador':myClubs().length?'Técnico':'Acompanhamento'}</span><button class="button small" data-action="logout">Sair</button></div></header>
 <main class="content">${content}</main><footer class="footer">COPOLLGA 6.0 • Liga online • Testes separados do ranking oficial • Elencos sujeitos a conferência</footer></div></div><div id="modalHost"></div>${alertHtml()}`;}
