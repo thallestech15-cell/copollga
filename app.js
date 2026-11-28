@@ -13,6 +13,7 @@ const sb = configured ? createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth
 let currentUser = null, page = 'home', selectedTournament = localStorage.getItem(storageTournament) || null;
 let data={profiles:[],clubs:[],players:[],tournaments:[],tournament_entries:[],matches:[],match_goals:[],transfer_offers:[],group_standings:[]};
 let busy=false, timer=null, notifications='';
+let coachEmailStatus={};
 let recoveryMode = new URLSearchParams(window.location.hash.slice(1)).get('type')==='recovery' || new URLSearchParams(window.location.search).get('type')==='recovery';
 const authCallbackError = new URLSearchParams(window.location.hash.slice(1)).get('error_description') || new URLSearchParams(window.location.search).get('error_description');
 let selectedClub='all', playerSearch='', offerFrom='', offerTo='', goalClub='';
@@ -92,11 +93,15 @@ function adminView(){if(!isAdmin())return notice('Apenas administradores.');
  const assigned=data.clubs.filter(c=>Boolean(c.coach_id));
  const unassignedCoaches=coaches.filter(p=>!assigned.some(c=>c.coach_id===p.id));
  const awaitingApproval=data.transfer_offers.filter(o=>o.status==='aceita'&&!o.is_test).length;
+ const statusLabel=p=>coachEmailStatus[p.id]===true?'✓ E-mail confirmado':coachEmailStatus[p.id]===false?'⏳ E-mail pendente':'Status indisponível';
+ const confirmedCoaches=coaches.filter(p=>coachEmailStatus[p.id]===true).length;
+ const pendingCoaches=coaches.filter(p=>coachEmailStatus[p.id]===false).length;
  return `${sectionTitle('Administração da liga','Vincule os técnicos cadastrados aos clubes e consulte as contas autorizadas.')}
  ${statsTiles([[coaches.length,'Técnicos cadastrados'],[assigned.length,'Clubes com técnico'],[data.clubs.length-assigned.length,'Clubes sem técnico'],[awaitingApproval,'Transferências para homologar']])}
- <section class="panel"><header class="panel-head"><h3>Técnicos sem clube atribuído</h3><span class="muted small">${unassignedCoaches.length} pendente(s) de vínculo</span></header><div class="panel-body">${unassignedCoaches.length?'<p>'+unassignedCoaches.map(p=>htmlEscape(p.display_name)).join(' • ')+'</p>':notice('Todos os técnicos cadastrados possuem clube atribuído.')}<p class="muted small" style="margin-top:10px">A lista não confirma se o e-mail do técnico foi validado. Confira a confirmação no Supabase antes de vincular um novo responsável.</p></div></section>
+ <section class="panel"><header class="panel-head"><h3>Confirmação de e-mail dos técnicos</h3><span class="muted small">${confirmedCoaches} confirmado(s) • ${pendingCoaches} pendente(s)</span></header><div class="panel-body">${coaches.map(p=>`<div class="offer-row"><strong>${htmlEscape(p.display_name)}</strong><span class="muted small">${statusLabel(p)}</span></div>`).join('')||notice('Nenhum técnico cadastrado.')}</div></section>
+ <section class="panel"><header class="panel-head"><h3>Técnicos sem clube atribuído</h3><span class="muted small">${unassignedCoaches.length} pendente(s) de vínculo</span></header><div class="panel-body">${unassignedCoaches.length?'<p>'+unassignedCoaches.map(p=>htmlEscape(p.display_name)).join(' • ')+'</p>':notice('Todos os técnicos cadastrados possuem clube atribuído.')}<p class="muted small" style="margin-top:10px">Para vincular um novo técnico, verifique se o status está confirmado no quadro acima. Participantes com confirmação pendente não aparecem como novas opções no seletor.</p></div></section>
  ${notice('Os usuários criam a própria conta por e-mail. Para manter o sistema seguro, a primeira permissão de administrador deve ser concedida pelo SQL Editor do Supabase. Técnicos NÃO podem se promover a administradores.')}
- <section class="panel"><header class="panel-head"><h3>Responsáveis pelos clubes</h3></header><div class="panel-body"><div class="assign-grid">${data.clubs.map(c=>`<form class="assign-row" data-form="assignCoach"><span>${team(c.id,true)}</span><input type="hidden" name="club" value="${c.id}"/><select name="coach"><option value="">Sem técnico</option>${data.profiles.filter(p=>!p.is_admin).map(p=>`<option value="${p.id}" ${c.coach_id===p.id?'selected':''}>${htmlEscape(p.display_name)} (${p.id.slice(0,6)})</option>`).join('')}</select><button class="button xsmall" type="submit">Salvar</button></form>`).join('')}</div></div></section>`;}
+ <section class="panel"><header class="panel-head"><h3>Responsáveis pelos clubes</h3></header><div class="panel-body"><div class="assign-grid">${data.clubs.map(c=>`<form class="assign-row" data-form="assignCoach"><span>${team(c.id,true)}</span><input type="hidden" name="club" value="${c.id}"/><select name="coach"><option value="">Sem técnico</option>${data.profiles.filter(p=>!p.is_admin&&(coachEmailStatus[p.id]===true||c.coach_id===p.id)).map(p=>`<option value="${p.id}" ${c.coach_id===p.id?'selected':''}>${htmlEscape(p.display_name)} (${p.id.slice(0,6)})</option>`).join('')}</select><button class="button xsmall" type="submit">Salvar</button></form>`).join('')}</div></div></section>`;}
 function render(){if(!currentUser)return renderAuth();const view=({home:homeView,tournaments:tournamentsView,matches:matchesView,standings:standingsView,scorers:scorersView,clubs:clubsView,offers:offersView,ranking:rankingView,admin:adminView})[page]||homeView;appRoot().innerHTML=appShell(view());}
 function renderAuth(){appRoot().innerHTML=`<div class="auth-page"><div class="auth-left"><img src="${logo}" alt="Emblema oficial original COPOLLGA"/><h1>A LIGA É NOSSA.</h1><p>Campeonatos. Clubes. Transferências. Um só lugar, em todos os celulares.</p></div><main class="auth-card"><span class="eyebrow">COPOLLGA 6.0 — ONLINE</span><h2>Entre para a liga</h2><p>Utilize sua conta. O administrador definirá qual clube você poderá gerenciar.</p><div class="auth-tabs"><button class="active" data-action="authTab" data-tab="login">Entrar</button><button data-action="authTab" data-tab="signup">Criar conta</button></div><form id="authForm"><div id="nameField" style="display:none"><label>Nome exibido<input name="displayName" placeholder="Seu nome" autocomplete="nickname"/></label></div><label>E-mail<input name="email" type="email" required autocomplete="email" placeholder="voce@exemplo.com" /></label><label>Senha<input name="password" type="password" required minlength="6" autocomplete="current-password" placeholder="Mínimo de 6 caracteres" /></label><input name="authMode" type="hidden" value="login"/><button type="submit" class="button gold block">Entrar na COPOLLGA</button></form><div class="auth-help" style="margin-top:13px;text-align:center"><button class="link-button" type="button" data-action="resendConfirmation">Não recebeu o e-mail? Reenviar confirmação</button><div style="margin-top:8px"><button class="link-button" type="button" data-action="forgotPassword">Esqueci minha senha</button></div></div><div class="caption">Após confirmar o e-mail, selecione Entrar. Se o link voltar a esta tela, tente entrar com sua senha. Suas credenciais são tratadas pelo Supabase Auth.</div></main></div>${alertHtml()}`;}
 function renderPasswordReset(){
@@ -121,6 +126,12 @@ async function loadData(shouldRender=true){if(!sb||!currentUser)return;if(busy)r
  results.forEach((res,i)=>{if(res.error)throw new Error(`${names[i]}: ${res.error.message}`);});
  const next={};names.forEach((name,i)=>next[name]=results[i].data||[]);
  data=next;
+ coachEmailStatus={};
+ if(next.profiles.some(p=>p.id===currentUser.id&&p.is_admin)){
+  const {data:statuses,error:statusError}=await sb.rpc('admin_coach_email_status');
+  if(statusError)inform('Não foi possível verificar a confirmação dos e-mails: '+statusError.message,'error');
+  else for(const row of statuses||[])coachEmailStatus[row.user_id]=row.confirmed;
+ }
  data.tournaments.sort((a,b)=>(b.event_date||'').localeCompare(a.event_date||'')||b.created_at.localeCompare(a.created_at));
  if(!tournament())selectedTournament=data.tournaments[0]?.id||null;
  if(shouldRender)render();
@@ -255,6 +266,7 @@ if(!Number.isInteger(goals)||goals<1||goals>30||claimed+goals>cap)return inform(
 await request(()=>sb.from('match_goals').upsert({match_id:mid,player_id:pid,club_id:cid,goals},{onConflict:'match_id,player_id'}),'Gols do atleta registrados.');closeModal();return;}
 if(form.dataset.form==='assignCoach'){
 const clubId=form.elements.club.value,coachId=form.elements.coach.value||null;
+if(coachId&&coachEmailStatus[coachId]!==true)return inform('Este técnico precisa confirmar o e-mail antes de receber um novo clube.','error');
 await request(()=>sb.from('clubs').update({coach_id:coachId}).eq('id',clubId),'Técnico vinculado ao clube.');return;}
 });
 
@@ -263,7 +275,7 @@ try{const {data:{session},error}=await sb.auth.getSession();if(error)throw error
 if(recoveryMode&&currentUser)renderPasswordReset();else if(currentUser)await loadData();else{renderAuth();if(authCallbackError)inform('Falha na confirmação: '+authCallbackError+'. Peça um novo link de confirmação.','error');}
 if(authCallbackError)window.history.replaceState(null,'',window.location.pathname);
 sb.auth.onAuthStateChange((event,session)=>{
- if(event==='SIGNED_OUT'){currentUser=null;recoveryMode=false;data={profiles:[],clubs:[],players:[],tournaments:[],tournament_entries:[],matches:[],match_goals:[],transfer_offers:[],group_standings:[]};renderAuth();}
+ if(event==='SIGNED_OUT'){currentUser=null;coachEmailStatus={};recoveryMode=false;data={profiles:[],clubs:[],players:[],tournaments:[],tournament_entries:[],matches:[],match_goals:[],transfer_offers:[],group_standings:[]};renderAuth();}
  if(event==='PASSWORD_RECOVERY'){recoveryMode=true;currentUser=session?.user||null;renderPasswordReset();return;}
  if(event==='SIGNED_IN'&&session?.user&&!recoveryMode){
   // Consulte o banco fora do callback de autenticação para evitar travamento da biblioteca.
