@@ -15,6 +15,7 @@ let currentUser = null, page = 'home', selectedTournament = localStorage.getItem
 let data={profiles:[],clubs:[],players:[],tournaments:[],tournament_entries:[],matches:[],match_goals:[],transfer_offers:[],group_standings:[]};
 let busy=false, timer=null, notifications='', mobileMenuOpen=false;
 let coachEmailStatus={};
+let accessState='unknown',accessRequests=[];
 let archive2026Tab='resumo';
 let recoveryMode = new URLSearchParams(window.location.hash.slice(1)).get('type')==='recovery' || new URLSearchParams(window.location.search).get('type')==='recovery';
 const authCallbackError = new URLSearchParams(window.location.hash.slice(1)).get('error_description') || new URLSearchParams(window.location.search).get('error_description');
@@ -445,7 +446,10 @@ function rulesView(){return `${sectionTitle('Regulamento Oficial da COPOLLGA','R
  <div class='button-row'><button type='button' class='button gold' data-action='nav' data-page='tournaments'>Ver campeonatos</button><button type='button' class='button' data-action='nav' data-page='offers'>Mercado de transferências</button><button type='button' class='button' data-action='nav' data-page='ranking'>Ver ranking</button></div>
  </div></section>`;}
 function adminView(){if(!isAdmin())return notice('Apenas administradores.');
- const coaches=data.profiles.filter(p=>!p.is_admin);
+ const coaches=data.profiles.filter(p=>!p.is_admin&&p.access_status==='approved');
+ const pending=accessRequests.filter(p=>p.access_status==='pending');
+ const denied=accessRequests.filter(p=>p.access_status==='denied');
+ const accessPanel=`<section class="panel"><header class="panel-head"><h3>🔐 Solicitações de acesso</h3><span class="muted small">${pending.length} aguardando</span></header><div class="panel-body"><p>Aprove ou recuse os novos cadastros. Só é possível aprovar e-mails confirmados.</p></div><div class="stack-list">${[...pending,...denied].map(p=>`<div class="offer-row"><div><strong>${htmlEscape(p.display_name)}</strong><small>${htmlEscape(p.email||'')} • ${p.confirmed?'E-mail confirmado':'E-mail pendente'} • ${p.access_status==='denied'?'Recusado':'Pendente'}</small></div><div class="button-row">${p.confirmed?`<button class="button xsmall gold" data-action="reviewAccess" data-id="${p.user_id}" data-decision="approved">Aprovar</button>`:''}${p.access_status==='pending'?`<button class="button xsmall" data-action="reviewAccess" data-id="${p.user_id}" data-decision="denied">Recusar</button>`:''}</div></div>`).join('')||'<div class="panel-body">Nenhuma solicitação pendente.</div>'}</div></section>`;
  const assigned=data.clubs.filter(c=>Boolean(c.coach_id));
  const unassignedCoaches=coaches.filter(p=>!assigned.some(c=>c.coach_id===p.id));
  const awaitingApproval=data.transfer_offers.filter(o=>o.status==='aceita'&&!o.is_test).length;
@@ -453,15 +457,17 @@ function adminView(){if(!isAdmin())return notice('Apenas administradores.');
  const confirmedCoaches=coaches.filter(p=>coachEmailStatus[p.id]===true).length;
  const pendingCoaches=coaches.filter(p=>coachEmailStatus[p.id]===false).length;
  return `${sectionTitle('Administração da liga','Vincule os técnicos cadastrados aos clubes e consulte as contas autorizadas.')}
+ ${accessPanel}
  ${statsTiles([[coaches.length,'Técnicos cadastrados'],[assigned.length,'Clubes com técnico'],[data.clubs.length-assigned.length,'Clubes sem técnico'],[awaitingApproval,'Transferências para homologar']])}
- <section class="panel"><header class="panel-head"><h3>🚀 Compartilhar acesso à COPOLLGA</h3></header><div class="panel-body"><p>Envie o convite aos participantes para que criem suas contas. Cada técnico precisa confirmar o próprio e-mail. Depois, vincule os clubes abaixo.</p><div class="button-row"><button type="button" class="button gold" data-action="copyInvite">Copiar convite para os técnicos</button></div><p class="muted small">Liberação inicial para testes com participantes. Notificações automáticas por e-mail ainda não estão ativadas.</p></div></section>
+ <section class="panel"><header class="panel-head"><h3>🚀 Compartilhar acesso à COPOLLGA</h3></header><div class="panel-body"><p>Envie o convite para que os participantes solicitem acesso. Eles devem confirmar o e-mail e aguardar sua aprovação. Depois, vincule os clubes abaixo.</p><div class="button-row"><button type="button" class="button gold" data-action="copyInvite">Copiar convite para os técnicos</button></div><p class="muted small">Liberação inicial para testes com participantes. Notificações automáticas por e-mail ainda não estão ativadas.</p></div></section>
   <section class="panel"><header class="panel-head"><h3>Confirmação de e-mail dos técnicos</h3><span class="muted small">${confirmedCoaches} confirmado(s) • ${pendingCoaches} pendente(s)</span></header><div class="panel-body">${coaches.map(p=>`<div class="offer-row"><strong>${htmlEscape(p.display_name)}</strong><span class="muted small">${statusLabel(p)}</span></div>`).join('')||notice('Nenhum técnico cadastrado.')}</div></section>
  <section class="panel"><header class="panel-head"><h3>Técnicos sem clube atribuído</h3><span class="muted small">${unassignedCoaches.length} pendente(s) de vínculo</span></header><div class="panel-body">${unassignedCoaches.length?'<p>'+unassignedCoaches.map(p=>htmlEscape(p.display_name)).join(' • ')+'</p>':notice('Todos os técnicos cadastrados possuem clube atribuído.')}<p class="muted small" style="margin-top:10px">Para vincular um novo técnico, verifique se o status está confirmado no quadro acima. Participantes com confirmação pendente não aparecem como novas opções no seletor.</p></div></section>
  <section class="panel"><header class="panel-head"><h3>✉️ Notificações por e-mail — Mailjet</h3></header><div class="panel-body"><p>Envie um único e-mail de teste para a conta do administrador. O envio usa o Supabase e não expõe as chaves da Mailjet.</p><div class="button-row"><button type="button" class="button gold" data-action="testMailjet">Enviar e-mail de teste</button></div><p class="muted small">Nenhum comunicado será enviado automaticamente aos técnicos nesta etapa.</p></div></section>
  ${notice('Os usuários criam a própria conta por e-mail. Para manter o sistema seguro, a primeira permissão de administrador deve ser concedida pelo SQL Editor do Supabase. Técnicos NÃO podem se promover a administradores.')}
  <section class="panel"><header class="panel-head"><h3>Responsáveis pelos clubes</h3></header><div class="panel-body"><div class="assign-grid">${data.clubs.map(c=>`<form class="assign-row" data-form="assignCoach"><span>${team(c.id,true)}</span><input type="hidden" name="club" value="${c.id}"/><select name="coach"><option value="">Sem técnico</option>${data.profiles.filter(p=>!p.is_admin&&(coachEmailStatus[p.id]===true||c.coach_id===p.id)).map(p=>`<option value="${p.id}" ${c.coach_id===p.id?'selected':''}>${htmlEscape(p.display_name)} (${p.id.slice(0,6)})</option>`).join('')}</select><button class="button xsmall" type="submit">Salvar</button></form>`).join('')}</div></div></section>`;}
-function render(){if(!currentUser)return renderAuth();const view=({home:homeView,coachPanel:coachPanelView,notices:noticesView,tournaments:tournamentsView,agenda:agendaView,matches:matchesView,standings:standingsView,scorers:scorersView,clubs:clubsView,offers:offersView,rules:rulesView,stats:statsView,archive2026:()=>historico2026View(archive2026Tab),compare:compareView,rivalries:rivalriesView,history:historyView,records:recordsView,champions:championsView,ranking:rankingView,admin:adminView})[page]||homeView;appRoot().innerHTML=appShell(view());}
-function renderAuth(){appRoot().innerHTML=`<div class="auth-page"><div class="auth-left"><img src="${logo}" alt="Emblema oficial original COPOLLGA"/><h1>A LIGA É NOSSA.</h1><p>Campeonatos. Clubes. Transferências. Um só lugar, em todos os celulares.</p></div><main class="auth-card"><span class="eyebrow">COPOLLGA 6.0 — ONLINE</span><h2>Entre para a liga</h2><p>Utilize sua conta. O administrador definirá qual clube você poderá gerenciar.</p><div class="auth-tabs"><button class="active" data-action="authTab" data-tab="login">Entrar</button><button data-action="authTab" data-tab="signup">Criar conta</button></div><form id="authForm"><div id="nameField" style="display:none"><label>Nome exibido<input name="displayName" placeholder="Seu nome" autocomplete="nickname"/></label></div><label>E-mail<input name="email" type="email" required autocomplete="email" placeholder="voce@exemplo.com" /></label><label>Senha<input name="password" type="password" required minlength="6" autocomplete="current-password" placeholder="Mínimo de 6 caracteres" /></label><input name="authMode" type="hidden" value="login"/><button type="submit" class="button gold block">Entrar na COPOLLGA</button></form><div class="auth-help" style="margin-top:13px;text-align:center"><button class="link-button" type="button" data-action="resendConfirmation">Não recebeu o e-mail? Reenviar confirmação</button><div style="margin-top:8px"><button class="link-button" type="button" data-action="forgotPassword">Esqueci minha senha</button></div></div><div class="caption">Após confirmar o e-mail, selecione Entrar. Se o link voltar a esta tela, tente entrar com sua senha. Suas credenciais são tratadas pelo Supabase Auth.</div><div class="note" style="margin:13px 0 0"><strong>Primeiro acesso:</strong> clique em Criar conta, use seu próprio e-mail e confirme o cadastro pela mensagem recebida (confira também o spam). Depois, volte e entre com e-mail e senha. O administrador da COPOLLGA vinculará seu clube. Não compartilhe sua senha.</div></main></div>${alertHtml()}`;}
+function render(){if(!currentUser)return renderAuth();if(accessState!=='approved')return renderAccessGate();const view=({home:homeView,coachPanel:coachPanelView,notices:noticesView,tournaments:tournamentsView,agenda:agendaView,matches:matchesView,standings:standingsView,scorers:scorersView,clubs:clubsView,offers:offersView,rules:rulesView,stats:statsView,archive2026:()=>historico2026View(archive2026Tab),compare:compareView,rivalries:rivalriesView,history:historyView,records:recordsView,champions:championsView,ranking:rankingView,admin:adminView})[page]||homeView;appRoot().innerHTML=appShell(view());}
+function renderAccessGate(){appRoot().innerHTML=`<div class="auth-page"><div class="auth-left"><img src="${logo}" alt="COPOLLGA"/><h1>A LIGA É NOSSA.</h1><p>Acesso restrito aos participantes autorizados.</p></div><main class="auth-card"><span class="eyebrow">CONTROLE DE ACESSO</span><h2>${accessState==='denied'?'Solicitação não aprovada':'Aguardando aprovação'}</h2><p>${accessState==='denied'?'Sua solicitação foi recusada. Fale com a administração.':'Seu cadastro foi recebido. Confirme seu e-mail e aguarde a aprovação do administrador.'}</p><div class="note">Confirmar o e-mail não libera acesso automaticamente.</div><div class="button-row"><button class="button gold" data-action="refreshAccess">Verificar aprovação</button><button class="button" data-action="logout">Sair</button></div></main></div>${alertHtml()}`;}
+function renderAuth(){appRoot().innerHTML=`<div class="auth-page"><div class="auth-left"><img src="${logo}" alt="Emblema oficial original COPOLLGA"/><h1>A LIGA É NOSSA.</h1><p>Campeonatos. Clubes. Transferências. Um só lugar, em todos os celulares.</p></div><main class="auth-card"><span class="eyebrow">COPOLLGA 6.0 — ONLINE</span><h2>Entre para a liga</h2><p>Utilize sua conta. O administrador definirá qual clube você poderá gerenciar.</p><div class="auth-tabs"><button class="active" data-action="authTab" data-tab="login">Entrar</button><button data-action="authTab" data-tab="signup">Criar conta</button></div><form id="authForm"><div id="nameField" style="display:none"><label>Nome exibido<input name="displayName" placeholder="Seu nome" autocomplete="nickname"/></label></div><label>E-mail<input name="email" type="email" required autocomplete="email" placeholder="voce@exemplo.com" /></label><label>Senha<input name="password" type="password" required minlength="6" autocomplete="current-password" placeholder="Mínimo de 6 caracteres" /></label><input name="authMode" type="hidden" value="login"/><button type="submit" class="button gold block">Entrar na COPOLLGA</button></form><div class="auth-help" style="margin-top:13px;text-align:center"><button class="link-button" type="button" data-action="resendConfirmation">Não recebeu o e-mail? Reenviar confirmação</button><div style="margin-top:8px"><button class="link-button" type="button" data-action="forgotPassword">Esqueci minha senha</button></div></div><div class="caption">Após confirmar o e-mail, selecione Entrar. Se o link voltar a esta tela, tente entrar com sua senha. Suas credenciais são tratadas pelo Supabase Auth.</div><div class="note" style="margin:13px 0 0"><strong>Primeiro acesso:</strong> clique em Criar conta, use seu próprio e-mail e confirme o cadastro pela mensagem recebida (confira também o spam). Depois, volte e entre com e-mail e senha. Depois de confirmar o e-mail, aguarde a aprovação da administração. Não compartilhe sua senha.</div></main></div>${alertHtml()}`;}
 function renderPasswordReset(){
  appRoot().innerHTML=`<div class="auth-page"><div class="auth-left"><img src="${logo}" alt="Emblema oficial original COPOLLGA"/><h1>REDEFINA SUA SENHA.</h1><p>Proteja sua conta e continue acompanhando a COPOLLGA.</p></div><main class="auth-card"><span class="eyebrow">COPOLLGA 6.0 — CONTA SEGURA</span><h2>Criar nova senha</h2><p>Use uma senha exclusiva com pelo menos 8 caracteres.</p><form id="resetPasswordForm" style="margin-top:18px"><label>Nova senha<input name="newPassword" type="password" required minlength="8" autocomplete="new-password" /></label><label>Confirme a nova senha<input name="confirmPassword" type="password" required minlength="8" autocomplete="new-password" /></label><button type="submit" class="button gold block">Salvar nova senha</button></form><div class="caption">Não compartilhe sua senha com ninguém, nem com o administrador da liga.</div></main></div>${alertHtml()}`;
 }
@@ -479,13 +485,20 @@ modal(`<h2>Artilheiros da partida</h2><p class="muted">${htmlEscape(club(m.home_
 
 async function loadData(shouldRender=true){if(!sb||!currentUser)return;if(busy)return;busy=true;
  try{
+ const {data:own,error:ownError}=await sb.from('profiles').select('id,is_admin,access_status').eq('id',currentUser.id).single();
+ if(ownError)throw new Error('Acesso: '+ownError.message);
+ accessState=own&&(own.is_admin||own.access_status==='approved')?'approved':own?.access_status==='denied'?'denied':'pending';
+ if(accessState!=='approved'){data={profiles:[],clubs:[],players:[],tournaments:[],tournament_entries:[],matches:[],match_goals:[],transfer_offers:[],group_standings:[]};accessRequests=[];if(shouldRender)render();return;}
  const names=['profiles','clubs','players','tournaments','tournament_entries','matches','match_goals','transfer_offers','group_standings'];
  const results=await Promise.all(names.map(name=>sb.from(name).select('*')));
  results.forEach((res,i)=>{if(res.error)throw new Error(`${names[i]}: ${res.error.message}`);});
  const next={};names.forEach((name,i)=>next[name]=results[i].data||[]);
  data=next;
- coachEmailStatus={};
+ coachEmailStatus={};accessRequests=[];
  if(next.profiles.some(p=>p.id===currentUser.id&&p.is_admin)){
+  const {data:requests,error:requestError}=await sb.rpc('admin_access_requests');
+  if(requestError)inform('Não foi possível carregar pedidos: '+requestError.message,'error');
+  else accessRequests=requests||[];
   const {data:statuses,error:statusError}=await sb.rpc('admin_coach_email_status');
   if(statusError)inform('Não foi possível verificar a confirmação dos e-mails: '+statusError.message,'error');
   else for(const row of statuses||[])coachEmailStatus[row.user_id]=row.confirmed;
@@ -547,7 +560,7 @@ if(!email||password.length<6)return inform('Preencha e-mail e senha de pelo meno
 try{if(mode==='signup'){
  const displayName=form.elements.displayName.value.trim();if(!displayName)return inform('Informe seu nome.','error');
  const {data:result,error}=await sb.auth.signUp({email,password,options:{data:{display_name:displayName},emailRedirectTo:window.location.origin+window.location.pathname}});if(error)throw error;
- inform(result.session?'Conta criada e autenticada.':'Conta solicitada! Confirme seu e-mail e depois entre.');
+ inform('Cadastro solicitado! Confirme seu e-mail e aguarde aprovação da administração.');
 }else{const {data:result,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;currentUser=result.user;await loadData();}
 }catch(e){inform(authErrorMessage(e),'error');}}
 async function request(fn,successText){try{const result=await fn();if(result?.error)throw result.error;await loadData();if(successText)inform(successText);return result?.data ?? true;}catch(e){inform(e.message,'error');return null;}}
@@ -577,6 +590,7 @@ return s+'\n🥇 5 pts • 🥈 3 pts • 🥉 2 pts\n🍽️ Quem perde a Copa-
 async function share(){const s=textReport();try{if(navigator.share){await navigator.share({title:'COPOLLGA — resultados',text:s});return;}await navigator.clipboard.writeText(s);inform('Resumo copiado para compartilhar no WhatsApp.');}catch(e){if(e.name!=='AbortError')inform('Não foi possível compartilhar: '+e.message,'error');}}
 
 document.addEventListener('click',async event=>{const btn=event.target.closest('[data-action]');if(!btn)return;const action=btn.dataset.action;
+if(currentUser&&accessState!=='approved'&&!['logout','refreshAccess'].includes(action))return;
 try{switch(action){
  case 'nav':page=btn.dataset.page;mobileMenuOpen=false;render();break;
  case 'archive2026Tab':archive2026Tab=btn.dataset.tab||'resumo';render();break;
@@ -584,9 +598,18 @@ try{switch(action){
  case 'openNotice':offerStatusFilter=['pendente','aceita','homologada','recusada'].includes(btn.dataset.status)?btn.dataset.status:'all';page='offers';render();break;
  case 'logout':await sb.auth.signOut();currentUser=null;renderAuth();break;
  case 'refresh':await loadData();inform('Dados atualizados.');break;
+ case 'refreshAccess':await loadData();if(accessState!=='approved')inform('Sua solicitação ainda não foi aprovada.');break;
+ case 'reviewAccess':{
+  if(!isAdmin())return inform('Apenas administradores podem aprovar.','error');
+  const d=btn.dataset.decision,u=btn.dataset.id,p=accessRequests.find(x=>x.user_id===u);
+  if(!p||!['approved','denied'].includes(d))return;
+  if(d==='denied'&&!confirm('Recusar solicitação de '+p.display_name+'?'))return;
+  await request(()=>sb.rpc('review_copollga_access',{p_user:u,p_decision:d}),d==='approved'?'Acesso aprovado!':'Solicitação recusada.');
+  break;
+ }
  case 'copyInvite':{
    if(!isAdmin()){inform('Somente a administração pode compartilhar o convite.','error');break;}
-   const invitation=['⚽ COPOLLGA — A LIGA É NOSSA! 🏆','','O aplicativo da nossa liga PES 2011 está aberto para acesso inicial.','🔗 https://copollga.com.br','','1. Clique em Criar conta e cadastre seu e-mail e senha.','2. Confirme seu e-mail pela mensagem recebida (veja o spam, se necessário).','3. Volte ao aplicativo e clique em Entrar.','4. Aguarde a administração vincular seu clube.','','Estamos testando as funções com os participantes. Não compartilhe sua senha.'].join('\n');
+   const invitation=['⚽ COPOLLGA — A LIGA É NOSSA! 🏆','','O aplicativo recebe solicitações de acesso, que precisam da aprovação do administrador.','🔗 https://copollga.com.br','','1. Clique em Criar conta e cadastre seu e-mail e senha.','2. Confirme seu e-mail pela mensagem recebida (veja o spam, se necessário).','3. Volte ao aplicativo e clique em Entrar.','4. Aguarde a aprovação do administrador. Depois seu clube será vinculado.','','Estamos testando as funções com os participantes. Não compartilhe sua senha.'].join('\n');
    try{await navigator.clipboard.writeText(invitation);inform('Convite copiado! Cole no grupo dos participantes.');}
    catch{inform('O navegador não permitiu copiar. Use o convite enviado pelo administrador no grupo.','error');}
    break;
@@ -656,7 +679,7 @@ document.addEventListener('input',event=>{if(event.target.id==='searchPlayers'){
 document.addEventListener('submit',async event=>{const form=event.target;if(!(form instanceof HTMLFormElement))return;const formId=form.getAttribute('id')||'';if(!formId&&!form.dataset.form)return;event.preventDefault();
 if(formId==='authForm'){await handleAuthentication(form);return;}
  if(formId==='resetPasswordForm'){await saveNewPassword(form);return;}
-if(!currentUser)return;
+if(!currentUser||accessState!=='approved')return;
 if(formId==='createTournamentForm'){await createTourney(form);return;}
 if(formId==='scoreForm'){await saveResult(form);return;}
 if(formId==='newOfferForm'){await offer(form);return;}
@@ -673,7 +696,7 @@ if(!Number.isInteger(goals)||goals<1||goals>30||claimed+goals>cap)return inform(
 await request(()=>sb.from('match_goals').upsert({match_id:mid,player_id:pid,club_id:cid,goals},{onConflict:'match_id,player_id'}),'Gols do atleta registrados.');closeModal();return;}
 if(form.dataset.form==='assignCoach'){
 const clubId=form.elements.club.value,coachId=form.elements.coach.value||null;
-if(coachId&&coachEmailStatus[coachId]!==true)return inform('Este técnico precisa confirmar o e-mail antes de receber um novo clube.','error');
+if(coachId&&(coachEmailStatus[coachId]!==true||data.profiles.find(p=>p.id===coachId)?.access_status!=='approved'))return inform('O técnico precisa confirmar o e-mail e ter acesso aprovado.','error');
 await request(()=>sb.from('clubs').update({coach_id:coachId}).eq('id',clubId),'Técnico vinculado ao clube.');return;}
 });
 
@@ -682,7 +705,7 @@ try{const {data:{session},error}=await sb.auth.getSession();if(error)throw error
 if(recoveryMode&&currentUser)renderPasswordReset();else if(currentUser)await loadData();else{renderAuth();if(authCallbackError)inform('Falha na confirmação: '+authCallbackError+'. Peça um novo link de confirmação.','error');}
 if(authCallbackError)window.history.replaceState(null,'',window.location.pathname);
 sb.auth.onAuthStateChange((event,session)=>{
- if(event==='SIGNED_OUT'){currentUser=null;coachEmailStatus={};recoveryMode=false;data={profiles:[],clubs:[],players:[],tournaments:[],tournament_entries:[],matches:[],match_goals:[],transfer_offers:[],group_standings:[]};renderAuth();}
+ if(event==='SIGNED_OUT'){currentUser=null;coachEmailStatus={};accessState='unknown';accessRequests=[];recoveryMode=false;data={profiles:[],clubs:[],players:[],tournaments:[],tournament_entries:[],matches:[],match_goals:[],transfer_offers:[],group_standings:[]};renderAuth();}
  if(event==='PASSWORD_RECOVERY'){recoveryMode=true;currentUser=session?.user||null;renderPasswordReset();return;}
  if(event==='SIGNED_IN'&&session?.user&&!recoveryMode){
   // Consulte o banco fora do callback de autenticação para evitar travamento da biblioteca.
