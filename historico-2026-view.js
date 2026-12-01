@@ -5,7 +5,7 @@ const month=v=>String(v).padStart(2,"0")+"/26";
 const table=(heads,rows)=>'<div class="table-overflow"><table><thead><tr>'+heads.map(x=>'<th>'+esc(x)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
 const panel=(title,html)=>'<section class="panel"><header class="panel-head"><h3>'+esc(title)+'</h3></header><div class="panel-body">'+html+'</div></section>';
 const pct=v=>Number(v).toFixed(1).replace(".",",")+"%";
-const label="Arquivo oficial 2026 — janeiro a novembro";
+const label="Arquivo consolidado 2026 — janeiro a novembro";
 const navTabs=[["resumo","Resumo"],["anual","Ranking anual"],["edicoes","Edições"],["artilharia","Artilharia"],["mata","Mata-mata e Louça"],["confrontos","Confrontos diretos"],["notas","Observações"]];
 export function historico2026View(tab="resumo"){
  const mode=navTabs.some(x=>x[0]===tab)?tab:"resumo";
