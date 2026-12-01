@@ -7,5 +7,18 @@
   "display": "standalone",
   "background_color": "#050d1e",
   "theme_color": "#08142b",
-  "icons": [{"src":"/assets/COPOLLGA_EMBLEMA_OFICIAL_ORIGINAL.png","sizes":"any","type":"image/png","purpose":"any"}]
+  "icons": [
+    {
+      "src": "/assets/copollga-app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/copollga-app-icon-192.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
 }
