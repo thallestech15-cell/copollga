@@ -7,7 +7,7 @@ const htmlEscape = value => String(value ?? '').replace(/[&<>"']/g, ch=>({'&':'&
 const fmt = value => value ? new Date(value+'T12:00:00').toLocaleDateString('pt-BR') : '';
 const stageNames = {'grupos':'Fase de grupos','playoff':'Playoffs','semi':'Semifinais','final':'Final','terceiro':'3º lugar','louca':'Copa-Louça'};
 const stageOrder = ['grupos','playoff','semi','terceiro','final','louca'];
-const logo = './assets/COPOLLGA_EMBLEMA_OFICIAL_ORIGINAL.png';
+const logo = './assets/copollga-app-icon-192.png';
 const storageTournament = 'copollga6:selectedTournament';
 const configured = /^https:\/\/[^ ]+\.supabase\.co\/?$/.test(SUPABASE_URL) && SUPABASE_PUBLISHABLE_KEY.length > 24 && !SUPABASE_PUBLISHABLE_KEY.includes('COLE_AQUI');
 const sb = configured ? createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}) : null;
