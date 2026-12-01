@@ -454,6 +454,7 @@ function adminView(){if(!isAdmin())return notice('Apenas administradores.');
  ${statsTiles([[coaches.length,'Técnicos cadastrados'],[assigned.length,'Clubes com técnico'],[data.clubs.length-assigned.length,'Clubes sem técnico'],[awaitingApproval,'Transferências para homologar']])}
  <section class="panel"><header class="panel-head"><h3>Confirmação de e-mail dos técnicos</h3><span class="muted small">${confirmedCoaches} confirmado(s) • ${pendingCoaches} pendente(s)</span></header><div class="panel-body">${coaches.map(p=>`<div class="offer-row"><strong>${htmlEscape(p.display_name)}</strong><span class="muted small">${statusLabel(p)}</span></div>`).join('')||notice('Nenhum técnico cadastrado.')}</div></section>
  <section class="panel"><header class="panel-head"><h3>Técnicos sem clube atribuído</h3><span class="muted small">${unassignedCoaches.length} pendente(s) de vínculo</span></header><div class="panel-body">${unassignedCoaches.length?'<p>'+unassignedCoaches.map(p=>htmlEscape(p.display_name)).join(' • ')+'</p>':notice('Todos os técnicos cadastrados possuem clube atribuído.')}<p class="muted small" style="margin-top:10px">Para vincular um novo técnico, verifique se o status está confirmado no quadro acima. Participantes com confirmação pendente não aparecem como novas opções no seletor.</p></div></section>
+ <section class="panel"><header class="panel-head"><h3>✉️ Notificações por e-mail — Mailjet</h3></header><div class="panel-body"><p>Envie um único e-mail de teste para a conta do administrador. O envio usa o Supabase e não expõe as chaves da Mailjet.</p><div class="button-row"><button type="button" class="button gold" data-action="testMailjet">Enviar e-mail de teste</button></div><p class="muted small">Nenhum comunicado será enviado automaticamente aos técnicos nesta etapa.</p></div></section>
  ${notice('Os usuários criam a própria conta por e-mail. Para manter o sistema seguro, a primeira permissão de administrador deve ser concedida pelo SQL Editor do Supabase. Técnicos NÃO podem se promover a administradores.')}
  <section class="panel"><header class="panel-head"><h3>Responsáveis pelos clubes</h3></header><div class="panel-body"><div class="assign-grid">${data.clubs.map(c=>`<form class="assign-row" data-form="assignCoach"><span>${team(c.id,true)}</span><input type="hidden" name="club" value="${c.id}"/><select name="coach"><option value="">Sem técnico</option>${data.profiles.filter(p=>!p.is_admin&&(coachEmailStatus[p.id]===true||c.coach_id===p.id)).map(p=>`<option value="${p.id}" ${c.coach_id===p.id?'selected':''}>${htmlEscape(p.display_name)} (${p.id.slice(0,6)})</option>`).join('')}</select><button class="button xsmall" type="submit">Salvar</button></form>`).join('')}</div></div></section>`;}
 function render(){if(!currentUser)return renderAuth();const view=({home:homeView,coachPanel:coachPanelView,notices:noticesView,tournaments:tournamentsView,agenda:agendaView,matches:matchesView,standings:standingsView,scorers:scorersView,clubs:clubsView,offers:offersView,rules:rulesView,stats:statsView,compare:compareView,rivalries:rivalriesView,history:historyView,records:recordsView,champions:championsView,ranking:rankingView,admin:adminView})[page]||homeView;appRoot().innerHTML=appShell(view());}
@@ -579,6 +580,23 @@ try{switch(action){
  case 'openNotice':offerStatusFilter=['pendente','aceita','homologada','recusada'].includes(btn.dataset.status)?btn.dataset.status:'all';page='offers';render();break;
  case 'logout':await sb.auth.signOut();currentUser=null;renderAuth();break;
  case 'refresh':await loadData();inform('Dados atualizados.');break;
+ case 'testMailjet':{
+  if(!isAdmin())return inform('Somente administradores podem fazer esse teste.','error');
+  const testButton=btn;
+  testButton.disabled=true;
+  testButton.textContent='Enviando teste…';
+  try{
+   const {data:mailResult,error:mailError}=await sb.functions.invoke('copollga-email',{body:{action:'test'}});
+   if(mailError||!mailResult?.ok)throw new Error(mailResult?.error||'Não foi possível enviar. Consulte os logs da função no Supabase.');
+   inform('E-mail de teste aceito pela Mailjet! Confira a caixa de entrada e o spam.');
+  }catch(err){
+   inform('Teste de e-mail: '+(err?.message||'falha inesperada'),'error');
+  }finally{
+   testButton.disabled=false;
+   testButton.textContent='Enviar e-mail de teste';
+  }
+  break;
+ }
  case 'pickTourney':selectedTournament=btn.dataset.id;localStorage.setItem(storageTournament,selectedTournament);page='matches';render();break;
  case 'club':selectedClub=btn.dataset.id;playerSearch='';render();break;
  case 'coachPanelRoster':{const selected=(isAdmin()?data.clubs:myClubs()).find(c=>c.id===coachPanelClubId);if(selected){selectedClub=selected.id;playerSearch='';page='clubs';render();}break;}
