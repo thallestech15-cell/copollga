@@ -198,6 +198,7 @@ function specialCupView(){
  const scores=cup.scores||{},total=cup.fixtures.length,finished=cup.fixtures.filter(f=>scores[f.id]?.winner).length;
  let out=sectionTitle('COPOLLGA • Encerramento 2026','Sábado 05/12/2026 • 10 participantes • mata-mata do flyer');
  out+=statsTiles([[10,'Participantes'],[finished+'/'+total,'Confrontos decididos'],[cup.status==='preparacao'?'Preparação':cup.status==='concluido'?'Concluído':'Em andamento','Situação']]);
+ if(isAdmin()&&cup.status!=='concluido')out+='<div class="button-row"><button type="button" class="button gold" data-action="specialFinish">Concluir torneio após todos os resultados</button></div>';
  out+=notice('Ida e volta nas preliminares e quartas. Vale a SOMA dos placares, sem gol fora. Se o agregado empatar: prorrogação na volta e depois pênaltis, se continuar empatado. Semifinais, terceiro lugar e final são jogos únicos.');
  out+='<p class="muted small">Competição especial separada dos campeonatos tradicionais. Os resultados desta chave ainda não integram automaticamente o ranking histórico 5–3–2.</p>';
  for(const [stage,title] of stages){
@@ -752,6 +753,13 @@ try{switch(action){
  case 'advance':if(confirm('Gerar a próxima fase com base nos resultados lançados?'))await advance();break;
  case 'score':editScore(btn.dataset.id);break;
  case 'specialScore':openSpecialScore(btn.dataset.id,Number(btn.dataset.leg));break;
+ case 'specialFinish':{
+  const cup=specialCupData();if(!cup||!isAdmin())break;
+  if(!cup.fixtures.every(f=>cup.scores?.[f.id]?.winner)){inform('Ainda existem disputas sem resultado. É necessário concluir todos os confrontos, incluindo a Copa Louça e o 3º lugar.','error');break;}
+  if(!confirm('Concluir oficialmente o Torneio de Encerramento 2026 e bloquear alterações de placares?'))break;
+  await request(()=>sb.rpc('finish_special_cup',{p_cup:cup.id}),'Torneio especial concluído!');
+  break;
+ }
  case 'editPlayer':editPlayer(btn.dataset.id);break;
  case 'goal':editGoals(btn.dataset.id);break;
  case 'closeModal':closeModal();break;
