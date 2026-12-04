@@ -45,7 +45,7 @@ function alertHtml(){return '<div id="toast" class="toast" role="status" aria-li
 const appRoot=()=>$('#root');
 const navigationGroups=[
  {title:'Principal',items:[['home','house','Início'],['coachPanel','coach','Meu clube'],['notices','bell','Avisos']]},
- {title:'Campeonatos',items:[['tournaments','calendar-days','Campeonatos'],['agenda','calendar-days','Agenda'],['matches','swords','Partidas'],['standings','list-ordered','Classificação'],['scorers','goal','Artilharia'],['champions','trophy','Campeões'],['ranking','trophy','Ranking 5 • 3 • 2']]},
+ {title:'Campeonatos',items:[['tournaments','calendar-days','Campeonatos'],['specialCup','trophy','Encerramento 2026'],['agenda','calendar-days','Agenda'],['matches','swords','Partidas'],['standings','list-ordered','Classificação'],['scorers','goal','Artilharia'],['champions','trophy','Campeões'],['ranking','trophy','Ranking 5 • 3 • 2']]},
  {title:'Clubes e mercado',items:[['clubs','shield','Clubes e elencos'],['offers','arrow-left-right','Transferências']]},
  {title:'Estatísticas',items:[['stats','stats','Estatísticas'],['archive2026','trophy','Histórico 2026'],['compare','compare','Comparar clubes'],['rivalries','compare','Rivalidades'],['records','trophy','Recordes']]},
  {title:'Informações',items:[['rules','rules','Regulamento'],['admin','settings','Administração']]}
@@ -63,7 +63,7 @@ function appShell(content){return `<div class="layout">
 <div class="nav-caption">MENU DA LIGA</div><button type="button" class="mobile-nav-toggle" data-action="mobileMenu" aria-controls="mobileNav" aria-expanded="${mobileMenuOpen}">☰ Menu da liga <span aria-hidden="true">${mobileMenuOpen?"▴":"▾"}</span></button><nav id="mobileNav" class="nav ${mobileMenuOpen?'mobile-open':''}">
 ${navigationHtml()}
 </nav><div class="side-footer"><span class="live-dot"></span> <strong>Base compartilhada</strong><p>Dados sincronizados pelo Supabase. Conexão obrigatória.</p><button class="button ghost block" data-action="refresh">↻ Atualizar agora</button></div></aside>
-<div class="main"><header class="topbar"><div class="top-title"><span class="eyebrow">COPOLLGA ONLINE</span><strong>${htmlEscape(({'home':'Painel da liga','coachPanel':'Painel do Técnico','notices':'Central de avisos','tournaments':'Campeonatos','agenda':'Agenda de jogos','matches':'Jogos e resultados','standings':'Classificação','scorers':'Artilharia','clubs':'Clubes e elencos','offers':'Mercado de transferências','rules':'Regulamento Oficial','stats':'Estatísticas dos clubes','archive2026':'Histórico de 2026','compare':'Comparativo entre clubes','rivalries':'Rivalidades da COPOLLGA','records':'Recordes da COPOLLGA','champions':'Mural de Campeões','history':'Histórico do clube','ranking':'Pontuação histórica','admin':'Administração'})[page])}</strong></div><div class="profile"><button type="button" class="button small" data-action="nav" data-page="notices" aria-label="Abrir avisos da COPOLLGA" title="Abrir central de avisos">🔔 <span class="pill">${actionableNotices()}</span></button><span class="user-nick">${htmlEscape(person(currentUser.id).display_name)}</span><span class="profile-role">${isAdmin()?'Administrador':myClubs().length?'Técnico':'Acompanhamento'}</span><button class="button small" data-action="logout">Sair</button></div></header>
+<div class="main"><header class="topbar"><div class="top-title"><span class="eyebrow">COPOLLGA ONLINE</span><strong>${htmlEscape(({'home':'Painel da liga','coachPanel':'Painel do Técnico','notices':'Central de avisos','tournaments':'Campeonatos','specialCup':'Encerramento 2026','agenda':'Agenda de jogos','matches':'Jogos e resultados','standings':'Classificação','scorers':'Artilharia','clubs':'Clubes e elencos','offers':'Mercado de transferências','rules':'Regulamento Oficial','stats':'Estatísticas dos clubes','archive2026':'Histórico de 2026','compare':'Comparativo entre clubes','rivalries':'Rivalidades da COPOLLGA','records':'Recordes da COPOLLGA','champions':'Mural de Campeões','history':'Histórico do clube','ranking':'Pontuação histórica','admin':'Administração'})[page])}</strong></div><div class="profile"><button type="button" class="button small" data-action="nav" data-page="notices" aria-label="Abrir avisos da COPOLLGA" title="Abrir central de avisos">🔔 <span class="pill">${actionableNotices()}</span></button><span class="user-nick">${htmlEscape(person(currentUser.id).display_name)}</span><span class="profile-role">${isAdmin()?'Administrador':myClubs().length?'Técnico':'Acompanhamento'}</span><button class="button small" data-action="logout">Sair</button></div></header>
 <main class="content">${content}</main><footer class="footer">COPOLLGA 6.0 • Liga online • Testes separados do ranking oficial • Elencos sujeitos a conferência</footer></div></div><div id="modalHost"></div>${alertHtml()}`;}
 function sectionTitle(title,sub='',tools=''){return `<div class="section-head"><div><h1>${htmlEscape(title)}</h1>${sub?`<p>${htmlEscape(sub)}</p>`:''}</div>${tools?`<div class="head-tools">${tools}</div>`:''}</div>`;}
 function selectedTourneyPicker(){const t=tournament();return `<label class="select-label">Campeonato <select id="tournamentPicker" data-action="changeTournament">${data.tournaments.map(x=>`<option value="${x.id}" ${t?.id===x.id?'selected':''}>${htmlEscape(x.name)} • ${x.is_test?'TESTE':'OFICIAL'} • ${fmt(x.event_date)}</option>`).join('')}</select></label>`;}
@@ -171,6 +171,107 @@ function homeView(){
  <section class="panel"><header class="panel-head"><h3>Próximos confrontos</h3><button class="link-button" data-action="nav" data-page="matches">Ver todos</button></header><div class="panel-body games-list">${recentGames(4)}</div></section></div>
  <section class="panel"><header class="panel-head"><h3>Clubes participantes</h3><button class="link-button" data-action="nav" data-page="clubs">Ver elencos</button></header><div class="club-strip">${data.clubs.map(c=>`<div class="club-icon">${crest(c.id,'large')}<small>${htmlEscape(c.abbr)}</small></div>`).join('')}</div><div class="caption">Os escudos locais são ilustrações provisórias; o emblema COPOLLGA é a imagem original.</div></section>`;
 }
+
+function specialCupData(){return (data.special_cups||[]).find(c=>c.event_date==='2026-12-05')||null;}
+function specialCupResolve(cup,slot){
+ if(!slot)return null;
+ if(slot.startsWith('W:'))return cup.scores?.[slot.slice(2)]?.winner||null;
+ if(slot.startsWith('L:'))return cup.scores?.[slot.slice(2)]?.loser||null;
+ return slot;
+}
+function specialCupLabel(cup,slot){
+ if(!slot)return 'Participante a definir';
+ const ref=slot.slice(2);
+ if(slot.startsWith('W:')||slot.startsWith('L:')){
+  const actual=specialCupResolve(cup,slot);
+  if(actual)return specialCupLabel(cup,actual);
+  const match=cup.fixtures.find(f=>f.id===ref);
+  return (slot.startsWith('W:')?'Vencedor de ':'Perdedor de ')+(match?.name||ref);
+ }
+ const t=cup.teams[slot];
+ return t?t.name+' • '+t.club:'Participante a definir';
+}
+function specialCupView(){
+ const cup=specialCupData();
+ if(!cup)return sectionTitle('Torneio de Encerramento 2026')+notice('Torneio especial ainda não preparado.');
+ const stages=[['preliminar','Fase preliminar — ida e volta'],['quartas','Quartas de final — ida e volta'],['semifinais','Semifinais — jogo único'],['terceiro','Disputa de 3º lugar'],['final','Grande final'],['louca','Copa Louça — jogo único']];
+ const scores=cup.scores||{},total=cup.fixtures.length,finished=cup.fixtures.filter(f=>scores[f.id]?.winner).length;
+ let out=sectionTitle('COPOLLGA • Encerramento 2026','Sábado 05/12/2026 • 10 participantes • mata-mata do flyer');
+ out+=statsTiles([[10,'Participantes'],[finished+'/'+total,'Confrontos decididos'],[cup.status==='preparacao'?'Preparação':cup.status==='concluido'?'Concluído':'Em andamento','Situação']]);
+ out+=notice('Ida e volta nas preliminares e quartas. Vale a SOMA dos placares, sem gol fora. Se o agregado empatar: prorrogação na volta e depois pênaltis, se continuar empatado. Semifinais, terceiro lugar e final são jogos únicos.');
+ out+='<p class="muted small">Competição especial separada dos campeonatos tradicionais. Os resultados desta chave ainda não integram automaticamente o ranking histórico 5–3–2.</p>';
+ for(const [stage,title] of stages){
+  out+='<section class="panel"><header class="panel-head"><h3>'+htmlEscape(title)+'</h3></header><div class="stack-list">';
+  for(const f of cup.fixtures.filter(f=>f.stage===stage)){
+   const result=scores[f.id]||{};
+   const left=stage==='louca'?(cup.louca_participants||[])[0]:f.a;
+   const right=stage==='louca'?(cup.louca_participants||[])[1]:f.b;
+   const a=specialCupResolve(cup,left),b=specialCupResolve(cup,right);
+   const ready=Boolean(a&&b&&a!==b);
+   const first=result.leg1,second=result.leg2;
+   let summary='';
+   if(first)summary='Ida: '+first.a+' × '+first.b;
+   if(second)summary+=' | Volta: '+second.a+' × '+second.b;
+   if(first&&f.legs===2){
+    const agga=first.a+(second?.a||0),aggb=first.b+(second?.b||0);
+    summary+=' | Agregado: '+agga+' × '+aggb;
+   }
+   if(first&&f.legs===1)summary='Placar: '+first.a+' × '+first.b;
+   const decider=second||first;
+   if(decider?.etA!=null)summary+=' | Prorrogação: '+decider.etA+' × '+decider.etB;
+   if(decider?.penA!=null)summary+=' | Pênaltis: '+decider.penA+' × '+decider.penB;
+   const winner=result.winner?cup.teams[result.winner]?.name:null;
+   let action='';
+   if(isAdmin()&&ready&&cup.status!=='concluido'){
+    const leg=f.legs===2?(second?2:first?2:1):1;
+    action='<button type="button" class="button xsmall" data-action="specialScore" data-id="'+htmlEscape(f.id)+'" data-leg="'+leg+'">'+(result.winner?'Corrigir resultado':first?'Registrar volta':'Lançar placar')+'</button>';
+   }
+   out+='<div class="offer-row"><div><strong>'+htmlEscape(f.name)+'</strong><small>'+htmlEscape(specialCupLabel(cup,left))+' × '+htmlEscape(specialCupLabel(cup,right))+'</small>'+(summary?'<small>'+htmlEscape(summary)+'</small>':'')+(winner?'<small>🏆 Vencedor: '+htmlEscape(winner)+'</small>':'')+'</div><div class="button-row">'+action+'</div></div>';
+  }
+  if(stage==='louca'&&isAdmin()&&cup.status!=='concluido'&&!scores.louca){
+   const chosen=cup.louca_participants||[];
+   const options=Object.entries(cup.teams).map(([id,t])=>'<option value="'+htmlEscape(id)+'">'+htmlEscape(t.name+' • '+t.club)+'</option>').join('');
+   const select=(name,selected)=>'<select name="'+name+'" required><option value="">Selecionar participante</option>'+Object.entries(cup.teams).map(([id,t])=>'<option value="'+htmlEscape(id)+'" '+(selected===id?'selected':'')+'>'+htmlEscape(t.name+' • '+t.club)+'</option>').join('')+'</select>';
+   out+='<div class="panel-body"><form id="specialLoucaForm"><p class="muted small">Os dois piores do ano devem ser definidos pela organização. Não há sorteio automático.</p><div class="form-grid"><label>Primeiro participante'+select('a',chosen[0])+'</label><label>Segundo participante'+select('b',chosen[1])+'</label></div><button type="submit" class="button">Salvar participantes da Copa Louça</button></form></div>';
+  }
+  out+='</div></section>';
+ }
+ return out;
+}
+function openSpecialScore(id,leg){
+ const cup=specialCupData();if(!cup||!isAdmin())return;
+ const f=cup.fixtures.find(f=>f.id===id);if(!f||!Number.isInteger(leg)||leg<1||leg>f.legs)return;
+ const left=f.stage==='louca'?(cup.louca_participants||[])[0]:f.a;
+ const right=f.stage==='louca'?(cup.louca_participants||[])[1]:f.b;
+ if(!specialCupResolve(cup,left)||!specialCupResolve(cup,right))return inform('Aguarde a definição dos participantes.','error');
+ const result=(cup.scores||{})[id]||{},old=result['leg'+leg]||{},decisive=leg===f.legs;
+ const label=leg===2?'Volta':'Jogo '+(f.legs===2?'de ida':'único');
+ const num=(name,title,value)=>'<label>'+title+'<input type="number" name="'+name+'" min="0" max="99" '+(name==='a'||name==='b'?'required ':'')+'value="'+(value??'')+'"/></label>';
+ let content='<h2>'+htmlEscape(f.name)+' — '+label+'</h2><p class="muted">'+htmlEscape(specialCupLabel(cup,left))+' × '+htmlEscape(specialCupLabel(cup,right))+'</p>';
+ if(leg===2)content+='<p class="muted small">Informe os gols pela ordem dos participantes exibida, mesmo que o mando da volta seja invertido. Ida: '+result.leg1.a+' × '+result.leg1.b+'.</p>';
+ content+='<form id="specialScoreForm"><input type="hidden" name="fixture" value="'+htmlEscape(id)+'"/><input type="hidden" name="leg" value="'+leg+'"/><div class="form-grid">'+num('a','Gols do 1º participante',old.a)+num('b','Gols do 2º participante',old.b)+'</div>';
+ if(decisive)content+='<p class="muted small">Preencha prorrogação APENAS se houver empate no agregado (ou no jogo único). Informe 0 × 0 caso ninguém marque. Se a prorrogação também empatar, informe os pênaltis. Caso contrário, deixe os campos vazios.</p><div class="form-grid">'+num('etA','Prorrogação • 1º',old.etA)+num('etB','Prorrogação • 2º',old.etB)+num('penA','Pênaltis • 1º',old.penA)+num('penB','Pênaltis • 2º',old.penB)+'</div>';
+ content+='<button type="submit" class="button gold block">Salvar resultado</button></form>';
+ modal(content);
+}
+async function saveSpecialScore(form){
+ if(!isAdmin())return inform('Apenas a administração pode registrar resultados.','error');
+ const cup=specialCupData();if(!cup)return;
+ const numeric=(name)=>form.elements[name].value.trim()===''?null:Number(form.elements[name].value);
+ const args={p_cup:cup.id,p_fixture:form.elements.fixture.value,p_leg:Number(form.elements.leg.value),p_a:numeric('a'),p_b:numeric('b'),p_et_a:numeric('etA'),p_et_b:numeric('etB'),p_pen_a:numeric('penA'),p_pen_b:numeric('penB')};
+ if(!confirm('Salvar o placar deste confronto da Copa de Encerramento?'))return;
+ const done=await request(()=>sb.rpc('save_special_cup_score',args),'Placar salvo no torneio especial.');
+ if(done!==null)closeModal();
+}
+async function saveSpecialLouca(form){
+ if(!isAdmin())return;
+ const cup=specialCupData();if(!cup)return;
+ const a=form.elements.a.value,b=form.elements.b.value;
+ if(!a||!b||a===b)return inform('Selecione dois participantes diferentes.','error');
+ if(!confirm('Confirmar os dois participantes da Copa Louça de 2026?'))return;
+ await request(()=>sb.rpc('set_special_cup_louca',{p_cup:cup.id,p_a:a,p_b:b}),'Copa Louça definida.');
+}
+
 function tournamentsView(){const t=tournament();return `${sectionTitle('Campeonatos','Crie edições com 4 a 10 clubes, dois grupos e confrontos somente de ida.')}
  ${isAdmin()?`<section class="panel"><header class="panel-head"><h3>+ Novo campeonato do dia</h3></header><form id="createTournamentForm" class="panel-body"><div class="form-grid"><label>Nome da edição<input name="name" required minlength="3" maxlength="100" value="Copa COPOLLGA" /></label><label>Data<input type="date" name="date" required value="${new Date().toISOString().slice(0,10)}" /></label></div><label>Tipo do campeonato<select name="mode" required style="padding:10px;background:#0c1a2f;color:#f3f6ff;border:1px solid #3c506c;border-radius:8px;max-width:300px"><option value="test" selected>🧪 TESTE — não pontua no ranking</option><option value="official">🏆 OFICIAL — pontua no ranking</option></select></label><p class="muted">Selecione entre 4 e 10 clubes. O sorteio e os jogos internos dos grupos serão gerados automaticamente, com uma única ida. Você deve escolher explicitamente OFICIAL para uma competição real.</p><div class="club-checks">${data.clubs.map(c=>`<label class="club-check"><input type="checkbox" name="clubs" value="${c.id}" checked/> ${crest(c.id,'tiny')} ${htmlEscape(c.name)}</label>`).join('')}</div><div class="button-row"><button class="button gold" type="submit">Sortear grupos e gerar partidas</button></div></form></section>`:''}
  <section class="panel"><header class="panel-head"><h3>Edições cadastradas</h3></header><div class="stack-list">${data.tournaments.map(c=>`<button class="league-row ${c.id===t?.id?'selected':''}" data-action="pickTourney" data-id="${c.id}"><div><strong>${htmlEscape(c.name)}</strong><small>${fmt(c.event_date)} • ${data.tournament_entries.filter(x=>x.tournament_id===c.id).length} clubes • ${modeLabel(c)}</small></div>${badge(c.status)}</button>`).join('')||notice('Sem campeonatos. Crie uma edição como administrador.')}</div></section>`;}
@@ -469,7 +570,7 @@ function adminView(){if(!isAdmin())return notice('Apenas administradores.');
  <section class="panel"><header class="panel-head"><h3>✉️ Notificações por e-mail — Mailjet</h3></header><div class="panel-body"><p>Envie um único e-mail de teste para a conta do administrador. O envio usa o Supabase e não expõe as chaves da Mailjet.</p><div class="button-row"><button type="button" class="button gold" data-action="testMailjet">Enviar e-mail de teste</button></div><p class="muted small">Nenhum comunicado será enviado automaticamente aos técnicos nesta etapa.</p></div></section>
  ${notice('Os usuários criam a própria conta por e-mail. Para manter o sistema seguro, a primeira permissão de administrador deve ser concedida pelo SQL Editor do Supabase. Técnicos NÃO podem se promover a administradores.')}
  <section class="panel"><header class="panel-head"><h3>Responsáveis pelos clubes</h3></header><div class="panel-body"><div class="assign-grid">${data.clubs.map(c=>`<form class="assign-row" data-form="assignCoach"><span>${team(c.id,true)}</span><input type="hidden" name="club" value="${c.id}"/><select name="coach"><option value="">Sem técnico</option>${data.profiles.filter(p=>!p.is_admin&&(coachEmailStatus[p.id]===true||c.coach_id===p.id)).map(p=>`<option value="${p.id}" ${c.coach_id===p.id?'selected':''}>${htmlEscape(p.display_name)} (${p.id.slice(0,6)})</option>`).join('')}</select><button class="button xsmall" type="submit">Salvar</button></form>`).join('')}</div></div></section>`;}
-function render(){if(!currentUser)return renderAuth();if(accessState!=='approved')return renderAccessGate();const view=({home:homeView,coachPanel:coachPanelView,notices:noticesView,tournaments:tournamentsView,agenda:agendaView,matches:matchesView,standings:standingsView,scorers:scorersView,clubs:clubsView,offers:offersView,rules:rulesView,stats:statsView,archive2026:()=>historico2026View(archive2026Tab),compare:compareView,rivalries:rivalriesView,history:historyView,records:recordsView,champions:championsView,ranking:rankingView,admin:adminView})[page]||homeView;appRoot().innerHTML=appShell(view());}
+function render(){if(!currentUser)return renderAuth();if(accessState!=='approved')return renderAccessGate();const view=({home:homeView,coachPanel:coachPanelView,notices:noticesView,tournaments:tournamentsView,specialCup:specialCupView,agenda:agendaView,matches:matchesView,standings:standingsView,scorers:scorersView,clubs:clubsView,offers:offersView,rules:rulesView,stats:statsView,archive2026:()=>historico2026View(archive2026Tab),compare:compareView,rivalries:rivalriesView,history:historyView,records:recordsView,champions:championsView,ranking:rankingView,admin:adminView})[page]||homeView;appRoot().innerHTML=appShell(view());}
 function renderAccessGate(){appRoot().innerHTML=`<div class="auth-page"><div class="auth-left"><img src="${logo}" alt="COPOLLGA"/><h1>A LIGA É NOSSA.</h1><p>Acesso restrito aos participantes autorizados.</p></div><main class="auth-card"><span class="eyebrow">CONTROLE DE ACESSO</span><h2>${accessState==='denied'?'Solicitação não aprovada':'Aguardando aprovação'}</h2><p>${accessState==='denied'?'Sua solicitação foi recusada. Fale com a administração.':'Seu cadastro foi recebido. Confirme seu e-mail e aguarde a aprovação do administrador.'}</p><div class="note">Confirmar o e-mail não libera acesso automaticamente.</div><div class="button-row"><button class="button gold" data-action="refreshAccess">Verificar aprovação</button><button class="button" data-action="logout">Sair</button></div></main></div>${alertHtml()}`;}
 function renderAuth(){appRoot().innerHTML=`<div class="auth-page"><div class="auth-left"><img src="${logo}" alt="Emblema oficial original COPOLLGA"/><h1>A LIGA É NOSSA.</h1><p>Campeonatos. Clubes. Transferências. Um só lugar, em todos os celulares.</p></div><main class="auth-card"><span class="eyebrow">COPOLLGA 6.0 — ONLINE</span><h2>Entre para a liga</h2><p>Utilize sua conta. O administrador definirá qual clube você poderá gerenciar.</p><div class="auth-tabs"><button class="active" data-action="authTab" data-tab="login">Entrar</button><button data-action="authTab" data-tab="signup">Criar conta</button></div><form id="authForm"><div id="nameField" style="display:none"><label>Nome exibido<input name="displayName" placeholder="Seu nome" autocomplete="nickname"/></label></div><label>E-mail<input name="email" type="email" required autocomplete="email" placeholder="voce@exemplo.com" /></label><label>Senha<input name="password" type="password" required minlength="6" autocomplete="current-password" placeholder="Mínimo de 6 caracteres" /></label><input name="authMode" type="hidden" value="login"/><button type="submit" class="button gold block">Entrar na COPOLLGA</button></form><div class="auth-help" style="margin-top:13px;text-align:center"><button class="link-button" type="button" data-action="resendConfirmation">Não recebeu o e-mail? Reenviar confirmação</button><div style="margin-top:8px"><button class="link-button" type="button" data-action="forgotPassword">Esqueci minha senha</button></div></div><div class="caption">Após confirmar o e-mail, selecione Entrar. Se o link voltar a esta tela, tente entrar com sua senha. Suas credenciais são tratadas pelo Supabase Auth.</div><div class="note" style="margin:13px 0 0"><strong>Primeiro acesso:</strong> clique em Criar conta, use seu próprio e-mail e confirme o cadastro pela mensagem recebida (confira também o spam). Depois, volte e entre com e-mail e senha. Depois de confirmar o e-mail, aguarde a aprovação da administração. Não compartilhe sua senha.</div></main></div>${alertHtml()}`;}
 function renderPasswordReset(){
@@ -493,7 +594,7 @@ async function loadData(shouldRender=true){if(!sb||!currentUser)return;if(busy)r
  if(ownError)throw new Error('Acesso: '+ownError.message);
  accessState=own&&(own.is_admin||own.access_status==='approved')?'approved':own?.access_status==='denied'?'denied':'pending';
  if(accessState!=='approved'){data={profiles:[],clubs:[],players:[],tournaments:[],tournament_entries:[],matches:[],match_goals:[],transfer_offers:[],group_standings:[]};accessRequests=[];if(shouldRender)render();return;}
- const names=['profiles','clubs','players','tournaments','tournament_entries','matches','match_goals','transfer_offers','group_standings'];
+ const names=['profiles','clubs','players','tournaments','tournament_entries','matches','match_goals','transfer_offers','group_standings','special_cups'];
  const results=await Promise.all(names.map(name=>sb.from(name).select('*')));
  results.forEach((res,i)=>{if(res.error)throw new Error(`${names[i]}: ${res.error.message}`);});
  const next={};names.forEach((name,i)=>next[name]=results[i].data||[]);
@@ -650,6 +751,7 @@ try{switch(action){
  case 'viewRivalry':if(btn.dataset.a!==btn.dataset.b&&data.clubs.some(c=>c.id===btn.dataset.a)&&data.clubs.some(c=>c.id===btn.dataset.b)){compareClubA=btn.dataset.a;compareClubB=btn.dataset.b;compareMode=rivalryMode;page='compare';render();}break;
  case 'advance':if(confirm('Gerar a próxima fase com base nos resultados lançados?'))await advance();break;
  case 'score':editScore(btn.dataset.id);break;
+ case 'specialScore':openSpecialScore(btn.dataset.id,Number(btn.dataset.leg));break;
  case 'editPlayer':editPlayer(btn.dataset.id);break;
  case 'goal':editGoals(btn.dataset.id);break;
  case 'closeModal':closeModal();break;
@@ -694,6 +796,8 @@ if(formId==='authForm'){await handleAuthentication(form);return;}
 if(!currentUser||accessState!=='approved')return;
 if(formId==='createTournamentForm'){await createTourney(form);return;}
 if(formId==='scoreForm'){await saveResult(form);return;}
+if(formId==='specialScoreForm'){await saveSpecialScore(form);return;}
+if(formId==='specialLoucaForm'){await saveSpecialLouca(form);return;}
 if(formId==='newOfferForm'){await offer(form);return;}
 if(formId==='playerForm'){
 const id=form.elements.id.value; const pos=form.elements.position.value.trim()||null;
