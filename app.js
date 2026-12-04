@@ -257,7 +257,7 @@ function openSpecialScore(id,leg){
 async function saveSpecialScore(form){
  if(!isAdmin())return inform('Apenas a administração pode registrar resultados.','error');
  const cup=specialCupData();if(!cup)return;
- const numeric=(name)=>form.elements[name].value.trim()===''?null:Number(form.elements[name].value);
+ const numeric=(name)=>!form.elements[name]||form.elements[name].value.trim()===''?null:Number(form.elements[name].value);
  const args={p_cup:cup.id,p_fixture:form.elements.fixture.value,p_leg:Number(form.elements.leg.value),p_a:numeric('a'),p_b:numeric('b'),p_et_a:numeric('etA'),p_et_b:numeric('etB'),p_pen_a:numeric('penA'),p_pen_b:numeric('penB')};
  if(!confirm('Salvar o placar deste confronto da Copa de Encerramento?'))return;
  const done=await request(()=>sb.rpc('save_special_cup_score',args),'Placar salvo no torneio especial.');
