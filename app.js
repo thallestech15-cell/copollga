@@ -414,17 +414,25 @@ function championsView(){
   if(!final||!third||!louca||!winner(final)||!loser(final)||!winner(third)||!loser(louca))return null;
   return {t,champion:winner(final),runnerUp:loser(final),third: winner(third),dish:loser(louca),final,thirdMatch:third,dishMatch:louca};
  }).filter(Boolean).sort((a,b)=>String(b.t.event_date||b.t.created_at||'').localeCompare(String(a.t.event_date||a.t.created_at||'')));
- const officialCount=entries.filter(x=>!x.t.is_test).length,testCount=entries.filter(x=>x.t.is_test).length;
+ const specials=(data.special_cups||[]).filter(c=>c.status==='concluido'&&c.scores?.final?.winner&&c.scores?.final?.loser&&c.scores?.third?.winner&&c.scores?.louca?.loser&&championsMode!=='test');
+ const specialCards=specials.map(c=>{
+  const placementSpecial=(symbol,label,key)=>{
+   const p=c.teams[key]||{name:'Indefinido',club:'Indefinido'};
+   return '<div class="club-icon" style="flex:1;min-width:145px;max-width:none;padding:16px 8px;text-align:center"><div style="font-size:21px">'+symbol+'</div><div style="margin-top:7px"><strong>'+htmlEscape(label)+'</strong></div><div>'+htmlEscape(p.club)+'</div><small>'+htmlEscape(p.name)+'</small></div>';
+  };
+  return '<section class="panel"><header class="panel-head"><h3>🏆 '+htmlEscape(c.name)+'</h3><small>🏆 OFICIAL • '+fmt(c.event_date)+'</small></header><div class="panel-body"><div class="club-strip" style="gap:12px;flex-wrap:wrap;justify-content:center">'+placementSpecial('🥇','Campeão',c.scores.final.winner)+placementSpecial('🥈','Vice-campeão',c.scores.final.loser)+placementSpecial('🥉','3º lugar',c.scores.third.winner)+placementSpecial('🍽️','Perdedor da Copa-Louça',c.scores.louca.loser)+'</div><p class="muted small" style="margin-top:14px">Torneio especial — pontuação 5–3–2 contabilizada no ranking.</p></div></section>';
+ }).join('');
+ const officialCount=entries.filter(x=>!x.t.is_test).length+specials.length,testCount=entries.filter(x=>x.t.is_test).length;
  const buttons=[['official','🏆 Oficiais'],['test','🧪 Testes'],['all','Todas']].map(([mode,label])=>`<button type='button' class='button xsmall ${championsMode===mode?'gold':''}' data-action='championsMode' data-mode='${mode}' aria-pressed='${championsMode===mode}'>${label}</button>`).join('');
  const placement=(symbol,label,id)=>`<div class='club-icon' style='flex:1;min-width:145px;max-width:none;padding:16px 8px;text-align:center'><div style='font-size:21px'>${symbol}</div>${crest(id,'large')}<div style='margin-top:7px'><strong>${htmlEscape(label)}</strong></div><div>${htmlEscape(club(id).name)}</div><button type='button' class='button xsmall' data-action='clubHistory' data-id='${id}' style='margin-top:8px'>Ver histórico</button></div>`;
  const score=m=>`${htmlEscape(club(m.home_club_id).abbr||club(m.home_club_id).name)} ${m.home_goals} × ${m.away_goals} ${htmlEscape(club(m.away_club_id).abbr||club(m.away_club_id).name)}${m.home_pen!=null&&m.away_pen!=null?' • Pênaltis '+m.home_pen+'–'+m.away_pen:''}`;
  return `${sectionTitle('Mural de Campeões','Pódios, títulos e Copa-Louça de cada edição concluída da COPOLLGA.',`<button type='button' class='button gold' data-action='nav' data-page='ranking'>🏆 Ranking histórico</button>`)}
  <div class='button-row' role='group' aria-label='Filtrar mural de campeões' style='margin:0 0 18px'>${buttons}</div>
- ${statsTiles([[entries.length,'Edições concluídas'],[officialCount,'Edições oficiais'],[testCount,'Edições de teste'],[entries.length,'Pódios registrados']])}
+ ${statsTiles([[entries.length+specials.length,'Edições concluídas'],[officialCount,'Edições oficiais'],[testCount,'Edições de teste'],[entries.length+specials.length,'Pódios registrados']])}
  ${entries.map(({t,champion,runnerUp,third,dish,final,thirdMatch,dishMatch})=>`<section class='panel'><header class='panel-head'><h3>🏆 ${htmlEscape(t.name)}</h3><small>${modeLabel(t)} • ${fmt(t.event_date)}</small></header><div class='panel-body'>
  <div class='club-strip' style='gap:12px;flex-wrap:wrap;justify-content:center'>${placement('🥇','Campeão',champion)}${placement('🥈','Vice-campeão',runnerUp)}${placement('🥉','3º lugar',third)}${placement('🍽️','Perdedor da Copa-Louça',dish)}</div>
  <p class='muted small' style='margin-top:14px'>Final: ${score(final)} • 3º lugar: ${score(thirdMatch)} • Copa-Louça: ${score(dishMatch)}</p>
- </div></section>`).join('')||notice(championsMode==='official'?'Nenhum campeonato oficial concluído com pódio completo. Consulte Testes para visualizar o mural da simulação já registrada.':'Nenhuma edição concluída com resultados completos neste filtro.')}
+ </div></section>`).join('')}${specialCards}${entries.length+specials.length?'':notice(championsMode==='official'?'Nenhum campeonato oficial concluído com pódio completo. Consulte Testes para visualizar o mural da simulação já registrada.':'Nenhuma edição concluída com resultados completos neste filtro.')}
  <p class='muted small'>Os títulos oficiais são separados dos resultados de teste. O mural é gerado automaticamente a partir dos placares finalizados e não altera o ranking histórico nem os elencos.</p>`;
 }
 function compareView(){
