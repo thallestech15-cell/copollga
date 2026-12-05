@@ -223,12 +223,15 @@ function specialCupView(){
    if(decider?.etA!=null)summary+=' | Prorrogação: '+decider.etA+' × '+decider.etB;
    if(decider?.penA!=null)summary+=' | Pênaltis: '+decider.penA+' × '+decider.penB;
    const winner=result.winner?cup.teams[result.winner]?.name:null;
+   const authors=[first,second].filter(Boolean).map((leg,i)=>{const list=leg.scorers||[];return list.length?'<small>⚽ '+(f.legs===2?(i===0?'Ida: ':'Volta: '):'Goleadores: ')+list.map(x=>htmlEscape(x.name)+' ('+x.goals+')').join(' · ')+'</small>':'';}).join('');
    let action='';
    if(isAdmin()&&ready&&cup.status!=='concluido'){
     const leg=f.legs===2?(second?2:first?2:1):1;
     action='<button type="button" class="button xsmall" data-action="specialScore" data-id="'+htmlEscape(f.id)+'" data-leg="'+leg+'">'+(result.winner?'Corrigir resultado':first?'Registrar volta':'Lançar placar')+'</button>';
+    if(first)action+='<button type="button" class="button xsmall" data-action="specialScorers" data-id="'+htmlEscape(f.id)+'" data-leg="1">⚽ Gols '+(f.legs===2?'ida':'do jogo')+'</button>';
+    if(second)action+='<button type="button" class="button xsmall" data-action="specialScorers" data-id="'+htmlEscape(f.id)+'" data-leg="2">⚽ Gols volta</button>';
    }
-   out+='<div class="offer-row"><div><strong>'+htmlEscape(f.name)+'</strong><small>'+htmlEscape(specialCupLabel(cup,left))+' × '+htmlEscape(specialCupLabel(cup,right))+'</small>'+(summary?'<small>'+htmlEscape(summary)+'</small>':'')+(winner?'<small>🏆 Vencedor: '+htmlEscape(winner)+'</small>':'')+'</div><div class="button-row">'+action+'</div></div>';
+   out+='<div class="offer-row"><div><strong>'+htmlEscape(f.name)+'</strong><small>'+htmlEscape(specialCupLabel(cup,left))+' × '+htmlEscape(specialCupLabel(cup,right))+'</small>'+(summary?'<small>'+htmlEscape(summary)+'</small>':'')+(winner?'<small>🏆 Vencedor: '+htmlEscape(winner)+'</small>':'')+authors+'</div><div class="button-row">'+action+'</div></div>';
   }
   if(stage==='louca'&&isAdmin()&&cup.status!=='concluido'&&!scores.louca){
    const chosen=cup.louca_participants||[];
@@ -263,7 +266,7 @@ async function saveSpecialScore(form){
  const args={p_cup:cup.id,p_fixture:form.elements.fixture.value,p_leg:Number(form.elements.leg.value),p_a:numeric('a'),p_b:numeric('b'),p_et_a:numeric('etA'),p_et_b:numeric('etB'),p_pen_a:numeric('penA'),p_pen_b:numeric('penB')};
  if(!confirm('Salvar o placar deste confronto da Copa de Encerramento?'))return;
  const done=await request(()=>sb.rpc('save_special_cup_score',args),'Placar salvo no torneio especial.');
- if(done!==null)closeModal();
+ if(done!==null){closeModal();openSpecialScorers(args.p_fixture,args.p_leg);}
 }
 async function saveSpecialLouca(form){
  if(!isAdmin())return;
@@ -762,6 +765,9 @@ try{switch(action){
  case 'advance':if(confirm('Gerar a próxima fase com base nos resultados lançados?'))await advance();break;
  case 'score':editScore(btn.dataset.id);break;
  case 'specialScore':openSpecialScore(btn.dataset.id,Number(btn.dataset.leg));break;
+ case 'specialScorers':openSpecialScorers(btn.dataset.id,Number(btn.dataset.leg));break;
+ case 'addSpecialScorer':appendSpecialScorer(btn.dataset.side);break;
+ case 'removeSpecialScorer':btn.closest('.special-scorer-row')?.remove();break;
  case 'specialFinish':{
   const cup=specialCupData();if(!cup||!isAdmin())break;
   if(!cup.fixtures.every(f=>cup.scores?.[f.id]?.winner)){inform('Ainda existem disputas sem resultado. É necessário concluir todos os confrontos, incluindo a Copa Louça e o 3º lugar.','error');break;}
@@ -814,6 +820,7 @@ if(!currentUser||accessState!=='approved')return;
 if(formId==='createTournamentForm'){await createTourney(form);return;}
 if(formId==='scoreForm'){await saveResult(form);return;}
 if(formId==='specialScoreForm'){await saveSpecialScore(form);return;}
+if(formId==='specialScorersForm'){await saveSpecialScorers(form);return;}
 if(formId==='specialLoucaForm'){await saveSpecialLouca(form);return;}
 if(formId==='newOfferForm'){await offer(form);return;}
 if(formId==='playerForm'){
