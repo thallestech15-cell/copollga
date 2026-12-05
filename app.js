@@ -230,6 +230,8 @@ function specialCupView(){
     action='<button type="button" class="button xsmall" data-action="specialScore" data-id="'+htmlEscape(f.id)+'" data-leg="'+leg+'">'+(result.winner?'Corrigir resultado':first?'Registrar volta':'Lançar placar')+'</button>';
     if(first)action+='<button type="button" class="button xsmall" data-action="specialScorers" data-id="'+htmlEscape(f.id)+'" data-leg="1">⚽ Gols '+(f.legs===2?'ida':'do jogo')+'</button>';
     if(second)action+='<button type="button" class="button xsmall" data-action="specialScorers" data-id="'+htmlEscape(f.id)+'" data-leg="2">⚽ Gols volta</button>';
+    if(second)action+='<button type="button" class="button xsmall" data-action="deleteSpecialScore" data-id="'+htmlEscape(f.id)+'" data-leg="2">🗑️ Apagar volta</button>';
+    else if(first)action+='<button type="button" class="button xsmall" data-action="deleteSpecialScore" data-id="'+htmlEscape(f.id)+'" data-leg="1">🗑️ Apagar '+(f.legs===2?'ida':'placar')+'</button>';
    }
    out+='<div class="offer-row"><div><strong>'+htmlEscape(f.name)+'</strong><small>'+htmlEscape(specialCupLabel(cup,left))+' × '+htmlEscape(specialCupLabel(cup,right))+'</small>'+(summary?'<small>'+htmlEscape(summary)+'</small>':'')+(winner?'<small>🏆 Vencedor: '+htmlEscape(winner)+'</small>':'')+authors+'</div><div class="button-row">'+action+'</div></div>';
   }
@@ -831,6 +833,15 @@ try{switch(action){
  case 'advance':if(confirm('Gerar a próxima fase com base nos resultados lançados?'))await advance();break;
  case 'score':editScore(btn.dataset.id);break;
  case 'specialScore':openSpecialScore(btn.dataset.id,Number(btn.dataset.leg));break;
+ case 'deleteSpecialScore':{
+  if(!isAdmin())return inform('Somente o administrador pode apagar placares.','error');
+  const cup=specialCupData(),f=cup?.fixtures.find(x=>x.id===btn.dataset.id);
+  const leg=Number(btn.dataset.leg),match=cup?.scores?.[btn.dataset.id]?.['leg'+leg];
+  if(!f||!match)return inform('Este placar não existe mais. Atualize o torneio.','error');
+  if(!confirm('Apagar o placar da '+f.name+' ('+(f.legs===2?(leg===1?'ida':'volta'):'jogo único')+') e todos os goleadores vinculados? Esta ação não pode ser desfeita.'))break;
+  await request(()=>sb.rpc('delete_special_cup_score',{p_cup:cup.id,p_fixture:f.id,p_leg:leg}),'Placar e autores dos gols excluídos.');
+  break;
+ }
  case 'specialScorers':openSpecialScorers(btn.dataset.id,Number(btn.dataset.leg));break;
  case 'addSpecialScorer':appendSpecialScorer(btn.dataset.side);break;
  case 'removeSpecialScorer':btn.closest('.special-scorer-row')?.remove();break;
