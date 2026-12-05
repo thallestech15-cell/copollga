@@ -268,6 +268,70 @@ async function saveSpecialScore(form){
  const done=await request(()=>sb.rpc('save_special_cup_score',args),'Placar salvo no torneio especial.');
  if(done!==null){closeModal();openSpecialScorers(args.p_fixture,args.p_leg);}
 }
+
+function specialScorerSides(cup,f){
+ const slots=f.stage==='louca'?(cup.louca_participants||[]):[f.a,f.b];
+ return slots.map(slot=>{const ref=specialCupResolve(cup,slot);return cup.teams[ref]||{};});
+}
+function specialScorerRow(side,team,entry){
+ const players=data.players.filter(p=>p.club_id===team.club_id).sort((a,b)=>a.name.localeCompare(b.name));
+ const id=entry?.player_id||'',count=entry?.goals??1;
+ const opts=players.map(p=>'<option value="'+htmlEscape(p.id)+'" '+(id===p.id?'selected':'')+'>'+htmlEscape(p.name)+'</option>').join('');
+ const name=id?'':entry?.name||'';
+ return '<div class="special-scorer-row" data-side="'+side+'" style="border-bottom:1px solid #ffffff22;padding:9px 0">'+
+ '<div class="form-grid"><label>Jogador<select name="player_id"><option value="">Nome não cadastrado</option>'+opts+'</select></label>'+
+ '<label>Quantidade de gols<input type="number" min="1" max="99" name="goals" required value="'+count+'"/></label></div>'+
+ '<label>Nome manual (se não cadastrado)<input name="player_name" maxlength="100" placeholder="Nome do atleta" value="'+htmlEscape(name)+'"/></label>'+
+ '<button type="button" class="button xsmall" data-action="removeSpecialScorer">Remover jogador</button></div>';
+}
+function appendSpecialScorer(side){
+ const form=document.querySelector('#specialScorersForm');if(!form)return;
+ const cup=specialCupData(),f=cup?.fixtures.find(x=>x.id===form.elements.fixture.value);
+ if(!f)return;
+ const team=specialScorerSides(cup,f)[side==='a'?0:1];
+ const list=form.querySelector('.special-scorer-list[data-side="'+side+'"]');
+ if(list)list.insertAdjacentHTML('beforeend',specialScorerRow(side,team,null));
+}
+function openSpecialScorers(id,leg){
+ const cup=specialCupData();if(!cup||!isAdmin()||cup.status==='concluido')return;
+ const f=cup.fixtures.find(x=>x.id===id),match=cup.scores?.[id]?.['leg'+leg];
+ if(!f||!match)return inform('Registre o placar antes de informar os gols.','error');
+ const teams=specialScorerSides(cup,f);
+ const block=(side,index)=>{
+  const t=teams[index],n=Number(match[side]||0)+Number(match[side==='a'?'etA':'etB']||0);
+  return '<section style="padding:12px 0;border-bottom:1px solid #ffffff33"><h3>'+htmlEscape(t.name+' • '+t.club)+'</h3>'+
+  '<p class="muted small">'+n+' gol(s) incluindo prorrogação</p>'+
+  '<div class="special-scorer-list" data-side="'+side+'">'+(match.scorers||[]).filter(x=>x.side===side).map(x=>specialScorerRow(side,t,x)).join('')+'</div>'+
+  (n>0?'<button type="button" class="button xsmall" data-action="addSpecialScorer" data-side="'+side+'">+ Adicionar jogador</button>':'')+'</section>';
+ };
+ modal('<h2>⚽ Quem marcou os gols?</h2><p class="muted small">Informe os jogadores desta partida. Pênaltis não contam como gols. Pode completar depois, caso ainda não saiba os nomes.</p>'+
+ '<form id="specialScorersForm"><input type="hidden" name="fixture" value="'+htmlEscape(id)+'"/><input type="hidden" name="leg" value="'+leg+'"/>'+
+ block('a',0)+block('b',1)+'<button class="button gold block" type="submit">Salvar goleadores</button></form>');
+}
+async function saveSpecialScorers(form){
+ if(!isAdmin())return inform('Somente administração.','error');
+ const cup=specialCupData(),fixture=form.elements.fixture.value,leg=Number(form.elements.leg.value);
+ const f=cup?.fixtures.find(x=>x.id===fixture),match=cup?.scores?.[fixture]?.['leg'+leg];
+ if(!f||!match)return inform('Placar indisponível.','error');
+ const teams=specialScorerSides(cup,f),scorers=[];
+ for(const row of form.querySelectorAll('.special-scorer-row')){
+  const side=row.dataset.side,id=row.querySelector('[name="player_id"]').value||null;
+  const p=id?data.players.find(x=>x.id===id):null;
+  const name=p?.name||row.querySelector('[name="player_name"]').value.trim();
+  const goals=Number(row.querySelector('[name="goals"]').value);
+  if(!name||!['a','b'].includes(side)||!Number.isInteger(goals)||goals<1||goals>99)return inform('Informe nome e gols de cada atleta.','error');
+  if(p&&p.club_id!==teams[side==='a'?0:1].club_id)return inform('Jogador não pertence a este clube.','error');
+  scorers.push({side,name,goals,player_id:id});
+ }
+ for(const side of ['a','b']){
+  const sum=scorers.filter(x=>x.side===side).reduce((n,x)=>n+x.goals,0);
+  const max=Number(match[side]||0)+Number(match[side==='a'?'etA':'etB']||0);
+  if(sum>max)return inform('Gols atribuídos ultrapassam o placar da equipe.','error');
+ }
+ const done=await request(()=>sb.rpc('save_special_cup_scorers',{p_cup:cup.id,p_fixture:fixture,p_leg:leg,p_scorers:scorers}),'Goleadores registrados.');
+ if(done!==null)closeModal();
+}
+
 async function saveSpecialLouca(form){
  if(!isAdmin())return;
  const cup=specialCupData();if(!cup)return;
