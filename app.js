@@ -9,6 +9,9 @@ const stageNames = {'grupos':'Fase de grupos','playoff':'Playoffs','semi':'Semif
 const stageOrder = ['grupos','playoff','semi','terceiro','final','louca'];
 const logo = './assets/copollga-app-icon-192.png';
 const storageTournament = 'copollga6:selectedTournament';
+const storageMobileExtraLarge = 'copollga6:mobileExtraLarge';
+let mobileExtraLarge = localStorage.getItem(storageMobileExtraLarge)==='true';
+document.documentElement.classList.toggle('copollga-mobile-extra-large',mobileExtraLarge);
 const configured = /^https:\/\/[^ ]+\.supabase\.co\/?$/.test(SUPABASE_URL) && SUPABASE_PUBLISHABLE_KEY.length > 24 && !SUPABASE_PUBLISHABLE_KEY.includes('COLE_AQUI');
 const sb = configured ? createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}) : null;
 let currentUser = null, page = 'home', selectedTournament = localStorage.getItem(storageTournament) || null;
@@ -61,7 +64,7 @@ function navigationHtml(){
 }
 function appShell(content){return `<div class="layout">
 <aside class="sidebar"><div class="brand"><img src="${logo}" alt="Emblema oficial original da COPOLLGA"/><div><strong>COPOLLGA</strong><small>LIGA PES 2011</small></div></div>
-<div class="nav-caption">MENU DA LIGA</div><button type="button" class="mobile-nav-toggle" data-action="mobileMenu" aria-controls="mobileNav" aria-expanded="${mobileMenuOpen}">☰ Menu da liga <span aria-hidden="true">${mobileMenuOpen?"▴":"▾"}</span></button><nav id="mobileNav" class="nav ${mobileMenuOpen?'mobile-open':''}">
+<div class="nav-caption">MENU DA LIGA</div><button type="button" class="mobile-nav-toggle" data-action="mobileMenu" aria-controls="mobileNav" aria-expanded="${mobileMenuOpen}">☰ Menu da liga <span aria-hidden="true">${mobileMenuOpen?"▴":"▾"}</span></button><button type="button" class="mobile-readability-toggle" data-action="mobileTextSize" aria-pressed="${mobileExtraLarge}">${mobileExtraLarge?'A− Tamanho ampliado ativado':'A+ Aumentar mais a interface'}</button><nav id="mobileNav" class="nav ${mobileMenuOpen?'mobile-open':''}">
 ${navigationHtml()}
 </nav><div class="side-footer"><span class="live-dot"></span> <strong>Base compartilhada</strong><p>Dados sincronizados pelo Supabase. Conexão obrigatória.</p><button class="button ghost block" data-action="refresh">↻ Atualizar agora</button></div></aside>
 <div class="main"><header class="topbar"><div class="top-title"><span class="eyebrow">COPOLLGA ONLINE</span><strong>${htmlEscape(({'home':'Painel da liga','coachPanel':'Painel do Técnico','notices':'Central de avisos','tournaments':'Campeonatos','specialCup':'Encerramento 2026','agenda':'Agenda de jogos','matches':'Jogos e resultados','standings':'Classificação','scorers':'Artilharia','clubs':'Clubes e elencos','offers':'Mercado de transferências','rules':'Regulamento Oficial','stats':'Estatísticas dos clubes','archive2026':'Histórico de 2026','compare':'Comparativo entre clubes','rivalries':'Rivalidades da COPOLLGA','records':'Recordes da COPOLLGA','champions':'Mural de Campeões','history':'Histórico do clube','ranking':'Pontuação histórica','admin':'Administração'})[page])}</strong></div><div class="profile"><button type="button" class="button small" data-action="nav" data-page="notices" aria-label="Abrir avisos da COPOLLGA" title="Abrir central de avisos">🔔 <span class="pill">${actionableNotices()}</span></button><span class="user-nick">${htmlEscape(person(currentUser.id).display_name)}</span><span class="profile-role">${isAdmin()?'Administrador':myClubs().length?'Técnico':'Acompanhamento'}</span><button class="button small" data-action="logout">Sair</button></div></header>
@@ -781,6 +784,7 @@ try{switch(action){
  case 'nav':page=btn.dataset.page;mobileMenuOpen=false;render();break;
  case 'archive2026Tab':archive2026Tab=btn.dataset.tab||'resumo';render();break;
  case 'mobileMenu':mobileMenuOpen=!mobileMenuOpen;render();break;
+ case 'mobileTextSize':mobileExtraLarge=!mobileExtraLarge;localStorage.setItem(storageMobileExtraLarge,String(mobileExtraLarge));document.documentElement.classList.toggle('copollga-mobile-extra-large',mobileExtraLarge);render();break;
  case 'openNotice':offerStatusFilter=['pendente','aceita','homologada','recusada'].includes(btn.dataset.status)?btn.dataset.status:'all';page='offers';render();break;
  case 'logout':await sb.auth.signOut();currentUser=null;renderAuth();break;
  case 'refresh':await loadData();inform('Dados atualizados.');break;
