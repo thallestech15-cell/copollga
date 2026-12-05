@@ -276,3 +276,12 @@ td{padding:14px 12px}
  html.copollga-mobile-extra-large th{font-size:15px}
  html.copollga-mobile-extra-large td{padding:16px 13px}
 }
+
+/* Login, cadastro e recuperação: botão para mostrar e ocultar senha. */
+.password-field{position:relative;width:100%}
+.password-field input{width:100%;padding-right:55px!important}
+.password-toggle{position:absolute;right:3px;top:50%;transform:translateY(-50%);display:grid;place-items:center;min-width:45px;min-height:43px;padding:8px;border:0;border-radius:8px;background:transparent;color:#d0e1fb;cursor:pointer;touch-action:manipulation}
+.password-toggle:hover,.password-toggle[aria-pressed="true"]{color:var(--gold);background:#ffffff12}
+.password-toggle:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.password-toggle svg{display:block;pointer-events:none}
+@media(max-width:760px){.password-toggle{min-width:49px;min-height:49px}.password-field input{padding-right:60px!important}}
