@@ -36,6 +36,14 @@ function tournament(){return data.tournaments.find(x=>x.id===selectedTournament)
 function modeLabel(t){return t?.is_test?'🧪 TESTE':'🏆 OFICIAL';}
 function isAdmin(){return !!(currentUser && data.profiles.some(p=>p.id===currentUser.id && p.is_admin));}
 function activeClubs(){return data.clubs.filter(c=>c.is_active!==false);}
+function activePlayers(){return data.players.filter(p=>p.is_active!==false);}
+function goalPlayersFor(matchId,clubId){
+ const recorded=new Set(data.match_goals.filter(g=>g.match_id===matchId&&g.club_id===clubId).map(g=>g.player_id));
+ return data.players.filter(p=>(p.is_active!==false&&p.club_id===clubId)||recorded.has(p.id));
+}
+function activeOfferPlayers(o){
+ return !!o&&activePlayers().some(p=>p.id===o.player_id&&p.club_id===o.from_club_id)&&(!o.swap_player_id||activePlayers().some(p=>p.id===o.swap_player_id&&p.club_id===o.to_club_id));
+}
 function myClubs(){return activeClubs().filter(c=>c.coach_id===currentUser?.id);}
 function canSendOffer(){return isAdmin() || myClubs().length>0;}
 function winner(m){if(m?.status!=='finalizada')return null;if(m.home_goals>m.away_goals)return m.home_club_id;if(m.away_goals>m.home_goals)return m.away_club_id;if(m.home_pen!=null&&m.away_pen!=null&&m.home_pen!==m.away_pen)return m.home_pen>m.away_pen?m.home_club_id:m.away_club_id;return null;}
@@ -120,7 +128,7 @@ function coachPanelView(){
  const admin=isAdmin(),allowed=admin?activeClubs():myClubs();
  if(!allowed.length)return `${sectionTitle('Painel do Técnico','Seu espaço para acompanhar clube, elenco, jogos e negociações.')}${notice('Você ainda não possui um clube atribuído. Solicite ao administrador da COPOLLGA a vinculação de seu perfil a uma equipe.')}`;
  if(!allowed.some(c=>c.id===coachPanelClubId))coachPanelClubId=allowed[0].id;
- const c=club(coachPanelClubId),playerList=data.players.filter(p=>p.club_id===c.id).sort((a,b)=>a.name.localeCompare(b.name));
+ const c=club(coachPanelClubId),playerList=activePlayers().filter(p=>p.club_id===c.id).sort((a,b)=>a.name.localeCompare(b.name));
  const competitions=data.tournaments.filter(t=>coachPanelMode==='all'||(coachPanelMode==='test'?t.is_test:!t.is_test));
  const tournamentIds=new Set(competitions.map(t=>t.id));
  const tournamentLookup=new Map(data.tournaments.map(t=>[t.id,t]));
@@ -168,7 +176,7 @@ function homeView(){
  const upcoming=ms.filter(m=>m.status==='agendada').length;
  return `${sectionTitle('Bem-vindo à COPOLLGA','Sua liga PES 2011: campeonatos, resultados, elencos e mercado compartilhados.',isAdmin()?'<button class="button gold" data-action="nav" data-page="tournaments">+ Criar campeonato</button>':'')}
  <section class="hero"><div class="hero-copy"><span class="eyebrow">A CASA DOS CAMPEÕES</span><h2>O FUTEBOL<br/><em>É NOSSO.</em></h2><p>Uma liga, dez clubes e uma disputa que vai além dos gramados. Acompanhe tudo pelo celular.</p><div class="hero-actions"><button class="button gold" data-action="nav" data-page="matches">Ver partidas</button><button class="button" data-action="nav" data-page="ranking">Ranking geral</button></div></div><div class="hero-logo"><img src="${logo}" alt="Emblema original COPOLLGA, sem modificações"/></div></section>
- ${statsTiles([[activeClubs().length,'Clubes'],[data.players.length,'Jogadores importados'],[data.tournaments.filter(t=>!t.is_test).length,'Campeonatos oficiais'],[upcoming,'Próximos jogos']])}
+ ${statsTiles([[activeClubs().length,'Clubes'],[activePlayers().length,'Jogadores ativos'],[data.tournaments.filter(t=>!t.is_test).length,'Campeonatos oficiais'],[upcoming,'Próximos jogos']])}
  ${noticesPreview()}
  <div class='button-row' style='margin:0 0 18px'><button type='button' class='button gold' data-action='nav' data-page='coachPanel'>👤 Acessar Painel do Técnico</button></div>
  <div class="two-columns"><section class="panel"><header class="panel-head"><h3>${t?htmlEscape(t.name):'Campeonato do dia'}</h3>${t?modeLabel(t)+' '+badge(t.status):''}</header><div class="panel-body">${t?`<p class="muted">${fmt(t.event_date)} • ${data.tournament_entries.filter(e=>e.tournament_id===t.id).length} clubes</p><div class="button-row"><button class="button" data-action="nav" data-page="standings">Ver grupos</button><button class="button" data-action="nav" data-page="matches">Ver chaveamento</button></div>`:notice('O administrador ainda não criou o primeiro campeonato.')}</div></section>
@@ -319,7 +327,7 @@ function specialScorerSides(cup,f){
  return slots.map(slot=>{const ref=specialCupResolve(cup,slot);return cup.teams[ref]||{};});
 }
 function specialScorerRow(side,team,entry){
- const players=data.players.filter(p=>p.club_id===team.club_id).sort((a,b)=>a.name.localeCompare(b.name));
+ const players=data.players.filter(p=>(p.is_active!==false&&p.club_id===team.club_id)||p.id===entry?.player_id).sort((a,b)=>a.name.localeCompare(b.name));
  const id=entry?.player_id||'',count=entry?.goals??1;
  const opts=players.map(p=>'<option value="'+htmlEscape(p.id)+'" '+(id===p.id?'selected':'')+'>'+htmlEscape(p.name)+'</option>').join('');
  const name=id?'':entry?.name||'';
@@ -365,7 +373,7 @@ async function saveSpecialScorers(form){
   const name=p?.name||row.querySelector('[name="player_name"]').value.trim();
   const goals=Number(row.querySelector('[name="goals"]').value);
   if(!name||!['a','b'].includes(side)||!Number.isInteger(goals)||goals<1||goals>99)return inform('Informe nome e gols de cada atleta.','error');
-  if(p&&p.club_id!==teams[side==='a'?0:1].club_id)return inform('Jogador não pertence a este clube.','error');
+  if(p&&(p.is_active===false||p.club_id!==teams[side==='a'?0:1].club_id)&&!(match.scorers||[]).some(x=>x.side===side&&x.player_id===id))return inform('Jogador não pertence ao elenco ativo deste clube.','error');
   scorers.push({side,name,goals,player_id:id});
  }
  for(const side of ['a','b']){
@@ -431,7 +439,7 @@ function matchesView(){const t=tournament();if(!t)return sectionTitle('Partidas'
  ${stageOrder.map(stage=>{const list=ms.filter(m=>m.stage===stage);if(!list.length)return '';return `<section class="panel"><header class="panel-head"><h3>${stageNames[stage]}</h3><span class="muted small">${list.length} ${list.length===1?'partida':'partidas'}</span></header><div class="matches-grid">${list.sort((a,b)=>a.round_no-b.round_no).map(matchCard).join('')}</div></section>`}).join('')||notice('Nenhum confronto gerado.')}<div class="caption">Os resultados só podem ser alterados pelo administrador. Para evitar chaves inconsistentes, placares de fases anteriores são bloqueados depois do avanço.</div>`;}
 function standingsView(){const t=tournament();if(!t)return sectionTitle('Classificação')+notice('Sem campeonato.'); const r=data.group_standings.filter(x=>x.tournament_id===t.id);return `${sectionTitle('Classificação por grupos',`3 pontos por vitória, 1 pelo empate; desempate por saldo, gols pró, vitórias e nome. ${modeLabel(t)}`,selectedTourneyPicker())}
  <div class="two-columns">${['A','B'].map(g=>`<section class="panel"><header class="panel-head"><h3>Grupo ${g}</h3><small>Confrontos internos • Ida</small></header><div class="table-overflow"><table><thead><tr><th>#</th><th>Clube</th><th>J</th><th>V</th><th>E</th><th>D</th><th>SG</th><th>Pts</th></tr></thead><tbody>${r.filter(x=>x.group_code===g).sort((a,b)=>a.placing-b.placing).map(x=>`<tr><td><span class="placement ${x.placing===1?'qualified':x.placing<=3?'playoff':''}">${x.placing}</span></td><td>${team(x.club_id,true)}</td><td>${x.played}</td><td>${x.wins}</td><td>${x.draws}</td><td>${x.losses}</td><td>${x.gd}</td><td><b>${x.points}</b></td></tr>`).join('')}</tbody></table></div></section>`).join('')}</div>${notice('Em grupos com 3 ou mais clubes, 1º direto à semifinal; 2º e 3º vão ao playoff cruzado. Em dias com 4–5 participantes, 1º e 2º jogam semifinais diretas.')}`;}
-function clubsView(){const clubs=activeClubs(),clubSel=selectedClub==='all'||!clubs.some(c=>c.id===selectedClub)?clubs[0]?.id:selectedClub;const ps=data.players.filter(p=>p.club_id===clubSel&&p.name.toLowerCase().includes(playerSearch.toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name));const c=club(clubSel);
+function clubsView(){const clubs=activeClubs(),clubSel=selectedClub==='all'||!clubs.some(c=>c.id===selectedClub)?clubs[0]?.id:selectedClub;const ps=activePlayers().filter(p=>p.club_id===clubSel&&p.name.toLowerCase().includes(playerSearch.toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name));const c=club(clubSel);
 return `${sectionTitle('Clubes e elencos','Dados históricos recuperados do PES 2011. Confirme as transferências atuais e os atributos antes de oficializar.')}
 <div class="club-strip compact">${clubs.map(x=>`<button class="club-icon clickable ${clubSel===x.id?'selected':''}" data-action="club" data-id="${x.id}"><img class="club-list-shield" src="./assets/${htmlEscape(x.crest_file||'')}" alt="Escudo de ${htmlEscape(x.name)}" loading="lazy" width="52" height="78" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"/><span class="club-list-shield-fallback" style="display:none">${htmlEscape(x.abbr||x.name.slice(0,2))}</span><small class="club-name-label">${htmlEscape(x.name)}</small></button>`).join('')}</div><section class="panel"><header class="panel-head"><h3>${htmlEscape(c.name)} • ${ps.length} jogadores</h3><div class='button-row' style='margin-top:0'><small>${c.coach_id?'Técnico: '+htmlEscape(person(c.coach_id).display_name):'Sem técnico atribuído'}</small><button class='button xsmall' type='button' data-action='clubHistory' data-id='${c.id}'>📖 Ver histórico</button></div></header><div class="panel-body"><label class="search-box">Buscar jogador<input id="searchPlayers" placeholder="Nome do jogador" value="${htmlEscape(playerSearch)}"/></label><div class="table-overflow"><table><thead><tr><th>Jogador</th><th>Posição</th><th>Camisa</th><th>Overall</th><th></th></tr></thead><tbody>${ps.map(p=>`<tr><td><strong>${htmlEscape(p.name)}</strong></td><td>${htmlEscape(p.position||'—')}</td><td>${p.shirt_no??'—'}</td><td>${p.overall??'—'}</td><td>${isAdmin()?`<button class="button xsmall" data-action="editPlayer" data-id="${p.id}">Editar</button>`:''}</td></tr>`).join('')||`<tr><td colspan="5">Nenhum jogador identificado neste clube.</td></tr>`}</tbody></table></div></div></section>`;}
 function scorerStats(){const t=tournament();if(!t)return [];const matchLookup=new Map(data.matches.filter(x=>x.tournament_id===t.id&&x.stage!=='louca').map(x=>[x.id,x]));const totals=new Map();for(const row of data.match_goals){if(!matchLookup.has(row.match_id))continue;const p=player(row.player_id);const k=row.player_id;if(!totals.has(k))totals.set(k,{id:k,name:p.name,club_id:row.club_id,goals:0,games:0});const item=totals.get(k);item.goals+=row.goals;item.games+=1;}return [...totals.values()].sort((a,b)=>b.goals-a.goals||a.name.localeCompare(b.name));}
@@ -607,7 +615,7 @@ function rankingView(){const regular=data.tournaments.filter(t=>t.status==='conc
 ${statsTiles([['+5','Campeão'],['+3','Vice-campeão'],['+2','Terceiro lugar'],[regular+special,'Campeonatos oficiais concluídos']])}
 <section class="panel"><header class="panel-head"><h3>Ranking histórico</h3></header><div class="table-overflow"><table><thead><tr><th>#</th><th>Clube</th><th>Pontos</th><th>🥇</th><th>🥈</th><th>🥉</th><th>🍽️</th></tr></thead><tbody>${rankingStats().map((x,i)=>`<tr><td>${i+1}º</td><td>${x.club.id?team(x.club.id,true):'<strong>'+htmlEscape(x.club_name)+'</strong>'}</td><td><b>${x.points}</b></td><td>${x.first}</td><td>${x.second}</td><td>${x.third}</td><td>${x.lavagens}</td></tr>`).join('')}</tbody></table></div></section><p class="muted small">Milan e FC Basel possuem registros independentes. Não há transferência automática dos pontos entre eles.</p>`;}
 function offersView(){const mine=myClubs(),available=activeClubs();if(!offerFrom||!available.some(c=>c.id===offerFrom)||(!isAdmin()&&!mine.some(c=>c.id===offerFrom)))offerFrom=isAdmin()?available[0]?.id:mine[0]?.id; if(!offerTo||offerTo===offerFrom||!available.some(c=>c.id===offerTo))offerTo=available.find(c=>c.id!==offerFrom)?.id;
- const source=data.players.filter(p=>p.club_id===offerFrom);const target=data.players.filter(p=>p.club_id===offerTo);
+ const source=activePlayers().filter(p=>p.club_id===offerFrom);const target=activePlayers().filter(p=>p.club_id===offerTo);
 
  const officialOffers=data.transfer_offers.filter(o=>!o.is_test);
  const offerStatuses=[
@@ -713,7 +721,7 @@ modal(`<h2>Resultado da partida</h2><p class="muted">${htmlEscape(club(m.home_cl
 function editPlayer(id){const p=data.players.find(x=>x.id===id);if(!p)return;modal(`<h2>Editar atleta</h2><p class="muted">${htmlEscape(p.name)} • ${htmlEscape(club(p.club_id).name)}</p><form id="playerForm"><input name="id" type="hidden" value="${p.id}"/><label>Posição<input name="position" placeholder="Ex.: ZAG, MEI, ATA" value="${htmlEscape(p.position||'')}"/></label><div class="form-grid"><label>Camisa<input name="shirt" type="number" min="1" max="99" value="${p.shirt_no??''}" /></label><label>Overall<input name="overall" type="number" min="1" max="99" value="${p.overall??''}" /></label></div><button class="button gold block">Salvar atleta</button></form>`);}
 function editGoals(id){const m=data.matches.find(x=>x.id===id);if(!m||m.status!=='finalizada')return;goalClub=m.home_club_id;
 const goalsFor=(x)=>data.match_goals.filter(g=>g.match_id===id&&g.club_id===x).map(g=>`${htmlEscape(player(g.player_id).name)} ${g.goals}`).join(' · ')||'—';
-const playersFor=data.players.filter(p=>p.club_id===goalClub);
+const playersFor=goalPlayersFor(id,goalClub);
 modal(`<h2>Artilheiros da partida</h2><p class="muted">${htmlEscape(club(m.home_club_id).name)} ${m.home_goals} × ${m.away_goals} ${htmlEscape(club(m.away_club_id).name)}</p><p class="muted small">${htmlEscape(club(m.home_club_id).abbr)}: ${goalsFor(m.home_club_id)}<br/>${htmlEscape(club(m.away_club_id).abbr)}: ${goalsFor(m.away_club_id)}</p><form id="goalForm"><input type="hidden" name="match" value="${id}"/><label>Clube<select id="goalClub" name="club"><option value="${m.home_club_id}">${htmlEscape(club(m.home_club_id).name)}</option><option value="${m.away_club_id}">${htmlEscape(club(m.away_club_id).name)}</option></select></label><label>Jogador<select name="player" id="goalPlayer">${playersFor.map(p=>`<option value="${p.id}">${htmlEscape(p.name)}</option>`).join('')}</select></label><label>Gols marcados<input type="number" name="goals" min="1" max="30" value="1" required/></label><button class="button gold block">Salvar gols deste jogador</button></form><p class="muted small">Para remover um registro já lançado, use o botão Apagar abaixo.</p><div class="goal-tags">${data.match_goals.filter(g=>g.match_id===id).map(g=>`<button class="button xsmall" data-action="deleteGoal" data-match="${id}" data-player="${g.player_id}">Apagar ${htmlEscape(player(g.player_id).name)} (${g.goals})</button>`).join('')}</div>`);}
 
 async function loadData(shouldRender=true){if(!sb||!currentUser)return;if(busy)return;busy=true;
@@ -816,7 +824,8 @@ async function advance(){const t=tournament();if(!t)return;await request(()=>sb.
 async function offer(form){const from=isAdmin()?form.elements.from.value:myClubs()[0]?.id;const to=form.elements.to.value;
 const playerId=form.elements.player.value;const swap=form.elements.swap.value||null;
 if(!from||!to||from===to||!playerId||!activeClubs().some(c=>c.id===from)||!activeClubs().some(c=>c.id===to))return inform('Selecione clubes ativos distintos e um jogador.','error');
-await request(()=>sb.from('transfer_offers').insert({from_club_id:from,to_club_id:to,player_id:playerId,swap_player_id:swap,created_by:currentUser.id,status:'pendente'}),'Proposta enviada ao outro técnico.');}
+if(!activeOfferPlayers({from_club_id:from,to_club_id:to,player_id:playerId,swap_player_id:swap}))return inform('Selecione atletas dos elencos ativos.','error');
+ await request(()=>sb.from('transfer_offers').insert({from_club_id:from,to_club_id:to,player_id:playerId,swap_player_id:swap,created_by:currentUser.id,status:'pendente'}),'Proposta enviada ao outro técnico.');}
 function textReport(){const t=tournament();if(!t)return 'COPOLLGA — sem campeonatos cadastrados';let s=`🏆 COPOLLGA • ${t.name}\n${modeLabel(t)}\n📅 ${fmt(t.event_date)}\n\n`;
 for(const g of ['A','B']){s+=`GRUPO ${g}\n`;data.group_standings.filter(x=>x.tournament_id===t.id&&x.group_code===g).sort((a,b)=>a.placing-b.placing).forEach(x=>s+=`${x.placing}º ${x.club_name}: ${x.points} pts (${x.gd>=0?'+':''}${x.gd} SG)\n`);s+='\n';}
 for(const m of data.matches.filter(x=>x.tournament_id===t.id))s+=`${stageNames[m.stage]}: ${club(m.home_club_id).abbr} ${m.status==='finalizada'?m.home_goals:'-'} x ${m.status==='finalizada'?m.away_goals:'-'} ${club(m.away_club_id).abbr}${m.home_pen!=null?` (pên. ${m.home_pen}-${m.away_pen})`:''}\n`;
@@ -929,12 +938,13 @@ try{switch(action){
   const proposal=data.transfer_offers.find(o=>o.id===btn.dataset.id);
   if(!proposal||proposal.status!=='pendente')return inform('Esta proposta não está mais pendente. Atualize os dados.','error');
   const accept=btn.dataset.accept==='true';
+  if(accept&&!activeOfferPlayers(proposal))return inform('Proposta com jogador fora do elenco ativo. Recuse a proposta desatualizada.','error');
   const actionLabel=accept?'Aceitar':'Recusar';
   if(!confirm(actionLabel+' proposta de '+player(proposal.player_id).name+' ('+club(proposal.from_club_id).name+' → '+club(proposal.to_club_id).name+')?'+(accept?' A transferência ainda dependerá de homologação.':'')))break;
   await request(()=>sb.rpc('respond_transfer',{p_offer:proposal.id,p_accept:accept}),accept?'Proposta aceita. Aguarda homologação.':'Proposta recusada.');
   break;
  }
- case 'approveOffer':if(confirm('Homologar e movimentar os jogadores entre os clubes?'))await request(()=>sb.rpc('homologate_transfer',{p_offer:btn.dataset.id}),'Transferência homologada.');break;
+ case 'approveOffer':if(!activeOfferPlayers(data.transfer_offers.find(o=>o.id===btn.dataset.id)))return inform('Proposta desatualizada: jogador fora do elenco ativo.','error');if(confirm('Homologar e movimentar os jogadores entre os clubes?'))await request(()=>sb.rpc('homologate_transfer',{p_offer:btn.dataset.id}),'Transferência homologada.');break;
  case 'deleteGoal':if(confirm('Apagar este registro de gols?')){await request(()=>sb.from('match_goals').delete().eq('match_id',btn.dataset.match).eq('player_id',btn.dataset.player),'Gols apagados.');closeModal();}break;
  case 'resendConfirmation':await resendConfirmation();break;
   case 'forgotPassword':await requestPasswordReset();break;
@@ -950,7 +960,7 @@ else if(target.id==='historyClubSelect'){if(data.clubs.some(c=>c.id===target.val
 else if(target.id==='tournamentPicker'){selectedTournament=target.value;localStorage.setItem(storageTournament,selectedTournament);render();}
 else if(target.id==='offerFrom'){offerFrom=target.value;offerTo=data.clubs.find(c=>c.id!==offerFrom)?.id;render();}
 else if(target.id==='offerTo'){offerTo=target.value;render();}
-else if(target.id==='goalClub'){const select=$('#goalPlayer');if(select)select.innerHTML=data.players.filter(p=>p.club_id===target.value).map(p=>`<option value="${p.id}">${htmlEscape(p.name)}</option>`).join('');}
+else if(target.id==='goalClub'){const select=$('#goalPlayer');if(select)select.innerHTML=goalPlayersFor(target.form.elements.match.value,target.value).map(p=>`<option value="${p.id}">${htmlEscape(p.name)}</option>`).join('');}
 });
 document.addEventListener('input',event=>{if(event.target.id==='searchPlayers'){playerSearch=event.target.value;const at=event.target.selectionStart;render();const next=$('#searchPlayers');if(next){next.focus();next.setSelectionRange(at,at);}}});
 document.addEventListener('submit',async event=>{const form=event.target;if(!(form instanceof HTMLFormElement))return;const formId=form.getAttribute('id')||'';if(!formId&&!form.dataset.form)return;event.preventDefault();
@@ -970,7 +980,8 @@ await request(()=>sb.from('players').update({position:pos,shirt_no:shirt,overall
 if(formId==='goalForm'){
 const mid=form.elements.match.value,pid=form.elements.player.value,cid=form.elements.club.value,goals=Number(form.elements.goals.value);
 const m=data.matches.find(x=>x.id===mid);if(!m)return;
-const cap=cid===m.home_club_id?m.home_goals:m.away_goals;
+if(![m.home_club_id,m.away_club_id].includes(cid)||!goalPlayersFor(mid,cid).some(p=>p.id===pid))return inform('Selecione um jogador do elenco ativo ou já registrado nesta partida.','error');
+ const cap=cid===m.home_club_id?m.home_goals:m.away_goals;
 const claimed=data.match_goals.filter(g=>g.match_id===mid&&g.club_id===cid&&g.player_id!==pid).reduce((n,g)=>n+g.goals,0);
 if(!Number.isInteger(goals)||goals<1||goals>30||claimed+goals>cap)return inform('A soma dos gols atribuídos não pode superar o placar do clube.','error');
 await request(()=>sb.from('match_goals').upsert({match_id:mid,player_id:pid,club_id:cid,goals},{onConflict:'match_id,player_id'}),'Gols do atleta registrados.');closeModal();return;}
