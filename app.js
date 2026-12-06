@@ -750,6 +750,7 @@ async function resendConfirmation(){
 async function handleAuthentication(form){const mode=form.elements.authMode.value;
 const email=form.elements.email.value.trim(), password=form.elements.password.value;
 if(!email||password.length<6)return inform('Preencha e-mail e senha de pelo menos 6 caracteres.','error');
+if(mode==='signup'&&password.length<8)return inform('Para criar uma conta, use uma senha de pelo menos 8 caracteres.','error');
 try{if(mode==='signup'){
  const displayName=form.elements.displayName.value.trim();if(!displayName)return inform('Informe seu nome.','error');
  const {data:result,error}=await sb.auth.signUp({email,password,options:{data:{display_name:displayName},emailRedirectTo:window.location.origin+window.location.pathname}});if(error)throw error;
@@ -897,7 +898,7 @@ try{switch(action){
  case 'deleteGoal':if(confirm('Apagar este registro de gols?')){await request(()=>sb.from('match_goals').delete().eq('match_id',btn.dataset.match).eq('player_id',btn.dataset.player),'Gols apagados.');closeModal();}break;
  case 'resendConfirmation':await resendConfirmation();break;
   case 'forgotPassword':await requestPasswordReset();break;
-  case 'authTab':{const signup=btn.dataset.tab==='signup';$('#authForm').elements.authMode.value=signup?'signup':'login';$('#loginPassword')?.setAttribute('autocomplete',signup?'new-password':'current-password');$('#nameField').style.display=signup?'block':'none';document.querySelectorAll('.auth-tabs button').forEach(x=>x.classList.toggle('active',x===btn));$('#authForm button[type="submit"]').textContent=signup?'Criar minha conta':'Entrar na COPOLLGA';break;}
+  case 'authTab':{const signup=btn.dataset.tab==='signup';$('#authForm').elements.authMode.value=signup?'signup':'login';const passwordInput=$('#loginPassword');if(passwordInput){passwordInput.setAttribute('autocomplete',signup?'new-password':'current-password');passwordInput.minLength=signup?8:6;passwordInput.placeholder=signup?'Mínimo de 8 caracteres':'Mínimo de 6 caracteres';}$('#nameField').style.display=signup?'block':'none';document.querySelectorAll('.auth-tabs button').forEach(x=>x.classList.toggle('active',x===btn));$('#authForm button[type="submit"]').textContent=signup?'Criar minha conta':'Entrar na COPOLLGA';break;}
  }}catch(e){inform(e.message,'error');}
 });
 
