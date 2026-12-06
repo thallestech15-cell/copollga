@@ -49,7 +49,7 @@ function alertHtml(){return '<div id="toast" class="toast" role="status" aria-li
 const appRoot=()=>$('#root');
 const navigationGroups=[
  {title:'Principal',items:[['home','house','Início'],['coachPanel','coach','Meu clube'],['notices','bell','Avisos']]},
- {title:'Campeonatos',items:[['tournaments','calendar-days','Campeonatos'],['specialCup','trophy','Encerramento 2026'],['agenda','calendar-days','Agenda'],['matches','swords','Partidas'],['standings','list-ordered','Classificação'],['scorers','goal','Artilharia'],['champions','trophy','Campeões'],['ranking','trophy','Ranking 5 • 3 • 2']]},
+ {title:'Campeonatos',items:[['tournaments','calendar-days','Campeonatos'],['specialCup','trophy','Encerramento 2026'],['agenda','calendar-days','Agenda'],['matches','swords','Partidas'],['standings','list-ordered','Classificação'],['scorers','goal','Artilharia'],['champions','trophy','Campeões'],['ranking','trophy','Ranking Geral']]},
  {title:'Clubes e mercado',items:[['clubs','shield','Clubes e elencos'],['offers','arrow-left-right','Transferências']]},
  {title:'Estatísticas',items:[['stats','stats','Estatísticas'],['archive2026','trophy','Histórico 2026'],['compare','compare','Comparar clubes'],['rivalries','compare','Rivalidades'],['records','trophy','Recordes']]},
  {title:'Informações',items:[['rules','rules','Regulamento'],['admin','settings','Administração']]}
