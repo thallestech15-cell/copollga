@@ -195,6 +195,45 @@ function specialCupLabel(cup,slot){
  const t=cup.teams[slot];
  return t?t.name+' • '+t.club:'Participante a definir';
 }
+function specialCupScorerStats(cup){
+ const normalize=name=>String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+ const resolve=slot=>slot?.startsWith('W:')?cup.scores?.[slot.slice(2)]?.winner:slot?.startsWith('L:')?cup.scores?.[slot.slice(2)]?.loser:slot;
+ const entries=[],knownIds=new Map(),totals=new Map();
+ for(const f of cup.fixtures||[]){
+  if(f.stage==='louca'||f.id==='louca')continue;
+  for(let i=1;i<=f.legs;i++){
+   const leg=cup.scores?.[f.id]?.['leg'+i];
+   for(const row of Array.isArray(leg?.scorers)?leg.scorers:[]){
+    if(!['a','b'].includes(row.side))continue;
+    const slot=resolve(row.side==='a'?f.a:f.b),t=cup.teams?.[slot];
+    let name=String(row.name||'').trim(),normalized=normalize(name);
+    const goals=Number(row.goals);
+    if(!t||!normalized||/^(golcontra|golscontra|contr[a]?|owngoal|autogol|autogolo)\d*$/.test(normalized)||!Number.isInteger(goals)||goals<1)continue;
+    if(t.club==='Boca Juniors'&&['alexisanches','alexissanches','alexisanchez','alexissanchez'].includes(normalized)){name='Alexis Sánchez';normalized='alexissanchez';}
+    const nameKey=JSON.stringify([slot,normalized]),id=row.player_id||null;
+    entries.push({nameKey,slot,id,name,club:t.club,goals});
+    if(id){if(!knownIds.has(nameKey))knownIds.set(nameKey,new Set());knownIds.get(nameKey).add(id);}
+   }
+  }
+ }
+ for(const row of entries){
+  const ids=knownIds.get(row.nameKey);
+  const id=row.id||(ids?.size===1?[...ids][0]:null);
+  const key=id?JSON.stringify([row.slot,id]):row.nameKey;
+  if(!totals.has(key))totals.set(key,{name:row.name,club:row.club,goals:0});
+  const item=totals.get(key);item.goals+=row.goals;
+ }
+ return [...totals.values()].sort((a,b)=>b.goals-a.goals||a.name.localeCompare(b.name,'pt-BR')||a.club.localeCompare(b.club,'pt-BR'));
+}
+function specialCupScorersRanking(cup){
+ const rows=specialCupScorerStats(cup);
+ const leaders=rows.filter(x=>x.goals===rows[0]?.goals);
+ let rank=0,previous=null;
+ const body=rows.map((x,i)=>{if(x.goals!==previous){rank=i+1;previous=x.goals;}return '<tr><td>'+rank+'º</td><td><strong>'+htmlEscape(x.name)+'</strong></td><td>'+htmlEscape(x.club)+'</td><td><strong>'+x.goals+'</strong></td></tr>';}).join('');
+ return '<section class="panel" id="specialCupScorersRanking"><header class="panel-head"><h3>⚽ Artilharia do Encerramento 2026</h3></header><div class="panel-body">'+
+ (leaders.length?'<div class="note"><strong>🏆 '+(cup.status==='concluido'?(leaders.length>1?'Artilheiros do campeonato':'Artilheiro do campeonato'):'Liderança da artilharia')+'</strong><br/>'+leaders.map(x=>htmlEscape(x.name)+' • '+htmlEscape(x.club)).join(' / ')+' — '+rows[0].goals+' gol(s)</div>':'')+
+ '<p class="muted small">Gols registrados em todas as fases, incluindo prorrogação. Copa Louça, gols contra e cobranças de pênaltis não entram na artilharia.</p></div><div class="table-overflow"><table><thead><tr><th>#</th><th>Jogador</th><th>Clube à época</th><th>Gols</th></tr></thead><tbody>'+(body||'<tr><td colspan="4">Nenhum goleador registrado.</td></tr>')+'</tbody></table></div></section>';
+}
 function specialCupView(){
  const cup=specialCupData();
  if(!cup)return sectionTitle('Torneio de Encerramento 2026')+notice('Torneio especial ainda não preparado.');
@@ -246,6 +285,7 @@ function specialCupView(){
   }
   out+='</div></section>';
  }
+ out+=specialCupScorersRanking(cup);
  return out;
 }
 function openSpecialScore(id,leg){
