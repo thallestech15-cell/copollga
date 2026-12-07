@@ -764,16 +764,39 @@ function rosterImportPreview(parsed,players,clubs){
  const missing=players.filter(p=>p.is_active!==false&&(p.pes_player_id==null||!seen.has(Number(p.pes_player_id))));
  return {errors,items,missing,newCount:items.filter(x=>!x.current).length,moves:items.filter(x=>x.current&&x.changes.includes('Mudança de clube')).length,identity:items.filter(x=>x.changes.some(s=>s.includes('revisar identidade'))).length,unchanged:parsed.rows.length-items.length};
 }
+function rosterExpectedSnapshot(players,clubs){return {players:Object.fromEntries(players.map(p=>[p.id,[p.name,p.club_id,p.position??null,p.shirt_no??null,p.pes_player_id??null,p.is_active,p.pes_attributes??null,p.pes_attributes_date??null]])),clubs:Object.fromEntries(clubs.map(c=>[c.id,[c.name,c.is_active]]))};}
+function rosterConfirmationBlock(draft,p){
+ const issues=[...p.errors];
+ if(p.identity||p.items.some(x=>x.changes.includes('Grafia alterada')))issues.push('Concilie manualmente os nomes e IDs divergentes.');
+ if(data.players.some(x=>x.is_active!==false&&x.pes_player_id==null))issues.push('Existem jogadores ativos sem ID PES.');
+ if(data.transfer_offers.some(x=>['pendente','aceita'].includes(x.status)))issues.push('Resolva as propostas pendentes ou aceitas.');
+ for(const club of activeClubs()){const n=draft.parsed.rows.filter(x=>x.club===club.name).length;if(n<16||n>32)issues.push(club.name+': o arquivo completo deve ter de 16 a 32 jogadores.');}
+ if(issues.length)return '<div class="panel-body">'+issues.map(x=>notice(x)).join('')+'</div>';
+ return '<div class="panel-body"><form id="applyRosterImportForm"><p><strong>Confirmação definitiva</strong></p><p>Use apenas o save atualizado, da mesma origem. Cadastros ausentes serão inativados; os gols e resultados históricos permanecerão. Alterações exigem data posterior à última referência registrada.</p><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="reviewed" required style="width:auto"> Conferi a prévia, os IDs PES e os jogadores ausentes.</label><div class="button-row"><button class="button gold" type="submit">Confirmar importação</button></div></form></div>';
+}
+async function applyRosterDraft(form){
+ const draft=importDraft;
+ if(!isAdmin()||!draft||draft.owner!==currentUser?.id||!form.elements.reviewed.checked)return inform('Revise a prévia antes de confirmar.','error');
+ if(!confirm('Confirmar atualização definitiva dos elencos conforme o CSV analisado?'))return;
+ const btn=form.querySelector('button[type=submit]');if(btn)btn.disabled=true;
+ try{
+ const result=await sb.rpc('apply_roster_import',{p_rows:draft.parsed.rows,p_date:draft.date,p_filename:draft.filename,p_expected:draft.expected});
+ if(result.error)throw result.error;
+ importDraft=null;
+ await loadData();
+ inform(result.data?.no_change?'Arquivo idêntico à base. Nenhuma alteração necessária.':'Importação concluída: '+result.data.total+' jogadores ativos, '+result.data.added+' novos, '+result.data.changed+' atualizados, '+result.data.removed+' inativados e '+result.data.movements+' movimentações.');
+ }catch(e){inform(e.message,'error');if(btn)btn.disabled=false;}
+}
 function importPreviewPanel(){
  if(!isAdmin())return '';
  const draft=importDraft&&importDraft.owner===currentUser?.id?importDraft:null;
- const form='<section class="panel"><header class="panel-head"><h3>Central de importação de saves</h3></header><div class="panel-body"><p>Etapa 1: confira um CSV extraído do PES 2011 antes de qualquer atualização. Esta prévia não modifica o banco.</p><form id="rosterPreviewForm"><label>CSV de elencos ou atributos<input type="file" name="roster" accept=".csv,text/csv" required></label><label>Data do save<input type="date" name="saveDate" required></label><div class="button-row"><button type="submit" class="button gold">Analisar arquivo</button>'+(draft?'<button type="button" class="button xsmall" data-action="clearRosterPreview">Limpar análise</button>':'')+'</div></form><p class="muted small">Aceita o CSV de elencos ou o CSV com 26 atributos. Arquivos binários .ps2 ainda precisam de extração externa. Nenhuma gravação automática está habilitada nesta etapa.</p></div></section>';
+ const form='<section class="panel"><header class="panel-head"><h3>Central de importação de saves</h3></header><div class="panel-body"><p>Confira o CSV extraído do PES 2011 e confirme somente após revisar todas as diferenças.</p><form id="rosterPreviewForm"><label>CSV de elencos ou atributos<input type="file" name="roster" accept=".csv,text/csv" required></label><label>Data do save<input type="date" name="saveDate" required></label><div class="button-row"><button type="submit" class="button gold">Analisar arquivo</button>'+(draft?'<button type="button" class="button xsmall" data-action="clearRosterPreview">Limpar análise</button>':'')+'</div></form><p class="muted small">Aceita o CSV de elencos ou o CSV com 26 atributos. Arquivos binários .ps2 ainda precisam de extração externa. A atualização exige confirmação explícita e validação no servidor.</p></div></section>';
  if(!draft)return form;
  const p=rosterImportPreview(draft.parsed,data.players,data.clubs);
  const oldClub=x=>x?data.clubs.find(c=>c.id===x.club_id)?.name||'—':'—';
  const rows=p.items.map(x=>'<tr><td>'+htmlEscape(x.row.name)+'<small> • ID '+x.row.pes_player_id+'</small></td><td>'+htmlEscape(oldClub(x.current))+'</td><td>'+htmlEscape(x.row.club)+'</td><td>'+htmlEscape(x.changes.join(' • '))+'</td></tr>').join('');
  const missing=p.missing.map(x=>'<tr><td>'+htmlEscape(x.name)+'</td><td>'+htmlEscape(oldClub(x))+'</td><td>'+htmlEscape(x.pes_player_id??'Sem ID')+'</td><td>Ausente no CSV — revisar antes de inativar</td></tr>').join('');
- return form+'<section class="panel"><header class="panel-head"><h3>Prévia • '+htmlEscape(draft.filename)+'</h3></header><div class="panel-body"><p>'+htmlEscape(fmt(draft.date))+' • '+draft.parsed.rows.length+' jogadores • '+(draft.parsed.hasAttributes?'26 atributos por atleta':'Somente elenco')+'</p>'+statsTiles([[p.unchanged,'Sem alteração'],[p.newCount,'Novos IDs'],[p.moves,'Mudanças de clube'],[p.missing.length,'Ausentes'],[p.identity,'Identidades a revisar'],[p.items.length,'Cadastros com diferenças']])+p.errors.map(e=>notice(e)).join('')+'<p class="muted small">Um ID igual não garante a identidade em saves de origem diferente. Confira alterações de nomes e ausências. O mesmo arquivo pode ser analisado repetidamente sem gravar dados.</p></div><div class="table-overflow"><table><thead><tr><th>Jogador</th><th>Clube atual</th><th>Clube no CSV</th><th>Diferenças</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(!rows?notice('Nenhuma diferença detectada nos jogadores presentes.'): '')+(missing?'<div class="table-overflow"><table><thead><tr><th>Jogador ausente</th><th>Clube atual</th><th>ID PES</th><th>Situação</th></tr></thead><tbody>'+missing+'</tbody></table></div>':'')+'</section>';
+ return form+'<section class="panel"><header class="panel-head"><h3>Prévia • '+htmlEscape(draft.filename)+'</h3></header><div class="panel-body"><p>'+htmlEscape(fmt(draft.date))+' • '+draft.parsed.rows.length+' jogadores • '+(draft.parsed.hasAttributes?'26 atributos por atleta':'Somente elenco')+'</p>'+statsTiles([[p.unchanged,'Sem alteração'],[p.newCount,'Novos IDs'],[p.moves,'Mudanças de clube'],[p.missing.length,'Ausentes'],[p.identity,'Identidades a revisar'],[p.items.length,'Cadastros com diferenças']])+p.errors.map(e=>notice(e)).join('')+'<p class="muted small">Um ID igual não garante a identidade em saves de origem diferente. Confira alterações de nomes e ausências. O mesmo arquivo pode ser analisado repetidamente sem gravar dados.</p></div><div class="table-overflow"><table><thead><tr><th>Jogador</th><th>Clube atual</th><th>Clube no CSV</th><th>Diferenças</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(!rows?notice('Nenhuma diferença detectada nos jogadores presentes.'): '')+(missing?'<div class="table-overflow"><table><thead><tr><th>Jogador ausente</th><th>Clube atual</th><th>ID PES</th><th>Situação</th></tr></thead><tbody>'+missing+'</tbody></table></div>':'')+rosterConfirmationBlock(draft,p)+'</section>';
 }
 async function readRosterPreview(form){
  if(!isAdmin())return inform('Somente administração.','error');
@@ -781,7 +804,7 @@ async function readRosterPreview(form){
  if(!file||!date)return inform('Selecione o CSV e a data do save.','error');
  if(!/\.csv$/i.test(file.name)||file.size>2*1024*1024)return inform('Envie um CSV de até 2 MB.','error');
  importDraft=null;
- try{const parsed=parseRosterCSV(await file.text());if(!isAdmin()||currentUser?.id!==owner)return;importDraft={parsed,filename:file.name,date,owner};render();}catch(e){render();inform(e.message,'error');}
+ try{const parsed=parseRosterCSV(await file.text());if(!isAdmin()||currentUser?.id!==owner)return;importDraft={parsed,filename:file.name,date,owner,expected:rosterExpectedSnapshot(data.players,data.clubs)};render();}catch(e){render();inform(e.message,'error');}
 }
 function adminView(){if(!isAdmin())return notice('Apenas administradores.');
  const coaches=data.profiles.filter(p=>!p.is_admin&&p.access_status==='approved');
@@ -1184,6 +1207,7 @@ if(formId==='scoreForm'){await saveResult(form);return;}
 if(formId==='specialScoreForm'){await saveSpecialScore(form);return;}
 if(formId==='specialScorersForm'){await saveSpecialScorers(form);return;}
 if(formId==='specialLoucaForm'){await saveSpecialLouca(form);return;}
+if(formId==='applyRosterImportForm'){await applyRosterDraft(form);return;}
 if(formId==='rosterPreviewForm'){await readRosterPreview(form);return;}
 if(formId==='transferWindowForm'){await saveTransferWindow(form);return;}
 if(formId==='newOfferForm'){await offer(form);return;}
