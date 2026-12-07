@@ -701,6 +701,88 @@ function rulesView(){return `${sectionTitle('Regulamento Oficial da COPOLLGA','R
  <p>Depois que o campeonato avança, os resultados de fases anteriores ficam bloqueados para preservar o chaveamento. Técnicos só podem gerenciar clubes que lhes foram atribuídos.</p>
  <div class='button-row'><button type='button' class='button gold' data-action='nav' data-page='tournaments'>Ver campeonatos</button><button type='button' class='button' data-action='nav' data-page='offers'>Mercado de transferências</button><button type='button' class='button' data-action='nav' data-page='ranking'>Ver ranking</button></div>
  </div></section>`;}
+let importDraft=null;
+function parseRosterCSV(raw){
+ const text=String(raw).replace(/^\uFEFF/,'');
+ const headerLine=text.split(/\r?\n/,1)[0],sep=headerLine.includes(';')?';':',';
+ const records=[];let row=[],field='',quoted=false,closed=false;
+ for(let i=0;i<text.length;i++){
+  const ch=text[i];
+  if(quoted){if(ch==='"'){if(text[i+1]==='"'){field+='"';i++;}else{quoted=false;closed=true;}}else field+=ch;continue;}
+  if(ch===sep){row.push(field.trim());field='';closed=false;continue;}
+  if(ch==='\r'||ch==='\n'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(field.trim());if(row.some(Boolean))records.push(row);row=[];field='';closed=false;continue;}
+  if(closed){if(ch===' '||ch==='\t')continue;throw Error('CSV inválido após aspas.');}
+  if(ch==='"'){if(field.length)throw Error('Aspas inválidas no CSV.');quoted=true;}else field+=ch;
+ }
+ if(quoted)throw Error('CSV contém aspas não fechadas.');
+ row.push(field.trim());if(row.some(Boolean))records.push(row);
+ if(records.length<2)throw Error('Arquivo sem jogadores.');
+ const head=records.shift(),required=['Clube','Jogador','Camisa','Posição PES','ID no PES'],attributes=pesAttributeGroups.flatMap(([,keys])=>keys);
+ const allowed=new Set([...required,...attributes,'index']);
+ if(new Set(head).size!==head.length||required.some(k=>!head.includes(k))||head.some(k=>!allowed.has(k)))throw Error('Cabeçalho inválido. Use o CSV de elencos ou de atributos extraído do PES.');
+ const attrCount=attributes.filter(k=>head.includes(k)).length;
+ if(attrCount!==0&&attrCount!==26)throw Error('Os atributos devem estar ausentes ou conter as 26 colunas completas.');
+ if(records.length>1024)throw Error('Arquivo excede o limite de 1024 jogadores.');
+ const ids=new Set(),shirts=new Set(),counts=new Map();
+ const result=records.map((r,i)=>{
+  const error=msg=>{throw Error('Linha '+(i+2)+': '+msg);};
+  if(r.length!==head.length)error('Quantidade de colunas incorreta.');
+  const get=k=>r[head.indexOf(k)],club=get('Clube'),name=get('Jogador'),position=get('Posição PES'),id=get('ID no PES'),shirt=get('Camisa');
+  if(!club||club.length>100||!name||name.length>100)error('Clube ou jogador inválido.');
+  if(!Object.prototype.hasOwnProperty.call(scoutingPositions,position))error('Posição PES inválida.');
+  if(!/^\d+$/.test(id)||Number(id)<1||Number(id)>65535)error('ID PES inválido.');
+  if(!/^\d+$/.test(shirt)||Number(shirt)<1||Number(shirt)>99)error('Camisa inválida.');
+  const pid=Number(id),number=Number(shirt),slot=club+'\u0000'+number;
+  if(ids.has(pid))error('ID PES duplicado: '+pid);ids.add(pid);
+  if(shirts.has(slot))error('Camisa duplicada no clube: '+number);shirts.add(slot);
+  counts.set(club,(counts.get(club)||0)+1);if(counts.get(club)>32)error('Clube com mais de 32 jogadores.');
+  const attrs=attrCount?Object.fromEntries(attributes.map(k=>{const v=get(k);if(!/^\d+$/.test(v)||Number(v)<1||Number(v)>99)error('Atributo inválido: '+k);return [k,Number(v)];})):null;
+  return {club,name,position,pes_player_id:pid,shirt_no:number,attrs};
+ });
+ return {rows:result,hasAttributes:attrCount===26};
+}
+function rosterImportPreview(parsed,players,clubs){
+ const active=clubs.filter(c=>c.is_active!==false),byClub=new Map(active.map(c=>[c.name,c])),byId=new Map(players.filter(p=>p.pes_player_id!=null).map(p=>[Number(p.pes_player_id),p]));
+ const errors=[],items=[],seen=new Set(),clubNames=new Set(parsed.rows.map(r=>r.club));
+ for(const name of clubNames)if(!byClub.has(name))errors.push('Clube desconhecido ou inativo: '+name);
+ for(const club of active)if(!clubNames.has(club.name))errors.push('Clube ativo ausente do arquivo: '+club.name);
+ for(const row of parsed.rows){
+  const current=byId.get(row.pes_player_id),target=byClub.get(row.club);seen.add(row.pes_player_id);
+  const changes=[];
+  if(!current){changes.push('Novo ID PES');const candidates=players.filter(p=>scoutingNormalize(p.name)===scoutingNormalize(row.name));if(candidates.length)changes.push('Nome já cadastrado — revisar identidade');}
+  else{
+   if(scoutingNormalize(current.name)!==scoutingNormalize(row.name))changes.push('Nome diferente — revisar identidade');
+   else if(current.name!==row.name)changes.push('Grafia alterada');
+   if(current.is_active===false)changes.push('Reativação');
+   if(target&&current.club_id!==target.id)changes.push('Mudança de clube');
+   if(current.position!==row.position)changes.push('Posição alterada');
+   if(Number(current.shirt_no)!==row.shirt_no)changes.push('Camisa alterada');
+   if(row.attrs){const changed=Object.keys(row.attrs).filter(k=>current.pes_attributes?.[k]!==row.attrs[k]);if(changed.length)changes.push(changed.length+' atributo(s) alterado(s)');}
+  }
+  if(changes.length)items.push({row,current,changes});
+ }
+ const missing=players.filter(p=>p.is_active!==false&&(p.pes_player_id==null||!seen.has(Number(p.pes_player_id))));
+ return {errors,items,missing,newCount:items.filter(x=>!x.current).length,moves:items.filter(x=>x.current&&x.changes.includes('Mudança de clube')).length,identity:items.filter(x=>x.changes.some(s=>s.includes('revisar identidade'))).length,unchanged:parsed.rows.length-items.length};
+}
+function importPreviewPanel(){
+ if(!isAdmin())return '';
+ const draft=importDraft&&importDraft.owner===currentUser?.id?importDraft:null;
+ const form='<section class="panel"><header class="panel-head"><h3>Central de importação de saves</h3></header><div class="panel-body"><p>Etapa 1: confira um CSV extraído do PES 2011 antes de qualquer atualização. Esta prévia não modifica o banco.</p><form id="rosterPreviewForm"><label>CSV de elencos ou atributos<input type="file" name="roster" accept=".csv,text/csv" required></label><label>Data do save<input type="date" name="saveDate" required></label><div class="button-row"><button type="submit" class="button gold">Analisar arquivo</button>'+(draft?'<button type="button" class="button xsmall" data-action="clearRosterPreview">Limpar análise</button>':'')+'</div></form><p class="muted small">Aceita o CSV de elencos ou o CSV com 26 atributos. Arquivos binários .ps2 ainda precisam de extração externa. Nenhuma gravação automática está habilitada nesta etapa.</p></div></section>';
+ if(!draft)return form;
+ const p=rosterImportPreview(draft.parsed,data.players,data.clubs);
+ const oldClub=x=>x?data.clubs.find(c=>c.id===x.club_id)?.name||'—':'—';
+ const rows=p.items.map(x=>'<tr><td>'+htmlEscape(x.row.name)+'<small> • ID '+x.row.pes_player_id+'</small></td><td>'+htmlEscape(oldClub(x.current))+'</td><td>'+htmlEscape(x.row.club)+'</td><td>'+htmlEscape(x.changes.join(' • '))+'</td></tr>').join('');
+ const missing=p.missing.map(x=>'<tr><td>'+htmlEscape(x.name)+'</td><td>'+htmlEscape(oldClub(x))+'</td><td>'+htmlEscape(x.pes_player_id??'Sem ID')+'</td><td>Ausente no CSV — revisar antes de inativar</td></tr>').join('');
+ return form+'<section class="panel"><header class="panel-head"><h3>Prévia • '+htmlEscape(draft.filename)+'</h3></header><div class="panel-body"><p>'+htmlEscape(fmt(draft.date))+' • '+draft.parsed.rows.length+' jogadores • '+(draft.parsed.hasAttributes?'26 atributos por atleta':'Somente elenco')+'</p>'+statsTiles([[p.unchanged,'Sem alteração'],[p.newCount,'Novos IDs'],[p.moves,'Mudanças de clube'],[p.missing.length,'Ausentes'],[p.identity,'Identidades a revisar'],[p.items.length,'Cadastros com diferenças']])+p.errors.map(e=>notice(e)).join('')+'<p class="muted small">Um ID igual não garante a identidade em saves de origem diferente. Confira alterações de nomes e ausências. O mesmo arquivo pode ser analisado repetidamente sem gravar dados.</p></div><div class="table-overflow"><table><thead><tr><th>Jogador</th><th>Clube atual</th><th>Clube no CSV</th><th>Diferenças</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(!rows?notice('Nenhuma diferença detectada nos jogadores presentes.'): '')+(missing?'<div class="table-overflow"><table><thead><tr><th>Jogador ausente</th><th>Clube atual</th><th>ID PES</th><th>Situação</th></tr></thead><tbody>'+missing+'</tbody></table></div>':'')+'</section>';
+}
+async function readRosterPreview(form){
+ if(!isAdmin())return inform('Somente administração.','error');
+ const file=form.elements.roster.files?.[0],date=form.elements.saveDate.value,owner=currentUser.id;
+ if(!file||!date)return inform('Selecione o CSV e a data do save.','error');
+ if(!/\.csv$/i.test(file.name)||file.size>2*1024*1024)return inform('Envie um CSV de até 2 MB.','error');
+ importDraft=null;
+ try{const parsed=parseRosterCSV(await file.text());if(!isAdmin()||currentUser?.id!==owner)return;importDraft={parsed,filename:file.name,date,owner};render();}catch(e){render();inform(e.message,'error');}
+}
 function adminView(){if(!isAdmin())return notice('Apenas administradores.');
  const coaches=data.profiles.filter(p=>!p.is_admin&&p.access_status==='approved');
  const pending=accessRequests.filter(p=>p.access_status==='pending');
@@ -713,6 +795,7 @@ function adminView(){if(!isAdmin())return notice('Apenas administradores.');
  const confirmedCoaches=coaches.filter(p=>coachEmailStatus[p.id]===true).length;
  const pendingCoaches=coaches.filter(p=>coachEmailStatus[p.id]===false).length;
  return `${sectionTitle('Administração da liga','Vincule os técnicos cadastrados aos clubes e consulte as contas autorizadas.')}
+ ${importPreviewPanel()}
  ${transferWindowPanel()}
  ${accessPanel}
  ${statsTiles([[coaches.length,'Técnicos cadastrados'],[assigned.length,'Clubes com técnico'],[activeClubs().length-assigned.length,'Clubes sem técnico'],[awaitingApproval,'Transferências para homologar']])}
@@ -1038,6 +1121,7 @@ try{switch(action){
   break;
  }
  case 'playerProfile':openPlayerProfile(btn.dataset.id);break;
+ case 'clearRosterPreview':if(isAdmin()){importDraft=null;render();}break;
  case 'resetMovementFilters':movementClub='all';movementSource='all';movementSearch='';render();break;
  case 'resetScouting':scoutingClub='all';scoutingPosition='all';scoutingAttribute='Velocidade máxima';scoutingLimit='20';scoutingSearch='';render();break;
  case 'swapPlayerCompare':[comparePlayerA,comparePlayerB]=[comparePlayerB,comparePlayerA];[comparePlayerClubA,comparePlayerClubB]=[comparePlayerClubB,comparePlayerClubA];render();break;
@@ -1100,6 +1184,7 @@ if(formId==='scoreForm'){await saveResult(form);return;}
 if(formId==='specialScoreForm'){await saveSpecialScore(form);return;}
 if(formId==='specialScorersForm'){await saveSpecialScorers(form);return;}
 if(formId==='specialLoucaForm'){await saveSpecialLouca(form);return;}
+if(formId==='rosterPreviewForm'){await readRosterPreview(form);return;}
 if(formId==='transferWindowForm'){await saveTransferWindow(form);return;}
 if(formId==='newOfferForm'){await offer(form);return;}
 if(formId==='playerForm'){
