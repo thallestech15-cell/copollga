@@ -701,6 +701,58 @@ function rulesView(){return `${sectionTitle('Regulamento Oficial da COPOLLGA','R
  <p>Depois que o campeonato avança, os resultados de fases anteriores ficam bloqueados para preservar o chaveamento. Técnicos só podem gerenciar clubes que lhes foram atribuídos.</p>
  <div class='button-row'><button type='button' class='button gold' data-action='nav' data-page='tournaments'>Ver campeonatos</button><button type='button' class='button' data-action='nav' data-page='offers'>Mercado de transferências</button><button type='button' class='button' data-action='nav' data-page='ranking'>Ver ranking</button></div>
  </div></section>`;}
+/* Leitor PES 2011: parâmetros de Option File derivados de https://github.com/moth1995/PES_WE_11_14_OF_Editor (MIT).
+MIT License
+
+Copyright (c) 2022 moth1995
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+*/
+const PES2011_KEY=[2058578050,2058578078,2058578109,2058578079,2058578084,2058578115,2058578073,2058578105,2058578068,2058578101,2058578095,2058578045,2058578100,2058578111,2058578096,2058578068,2058578101,2058578117,2058578115,2058578071,2058578064,2058578045,2058578078,2058578085,2058578062,2058578116,2058578109,2058578045,2058578115,2058578076,2058578049,2058578093,2058578066,2058578051,2058578082,2058578114,2058578045,2058578093,2058578052,2058578112,2058578073,2058578063,2058578100,2058578102,2058578103,2058578053,2058578085,2058578078,2058578077,2058578115,2058578076,2058578086,2058578116,2058578111,2058578083,2058578109,2058578072,2058578047,2058578081,2058578049,2058578074,2058578048,2058578086,2058578110,2058578098,2058578102,2058578105,2058578050,2058578046,2058578086,2058578095,2058578083,2058578065,2058578062,2058578047,2058578116,2058578109,2058578100,2058578068,2058578100,2058578109,2058578104,2058578079,2058578084,2058578084,2058578083,2058578084,2058578098,2058578096,2058578070,2058578068,2058578110,2058578094,2058578045,2058578114,2058578082,2058578116,2058578068,2058578114,2058578097,2058578085,2058578115,2058578072,2058578068,2058578047,2058578099,2058578076,2058578101,2058578086,2058578117,2058578052,2058578109,2058578070,2058578050,2058578118,2058578046,2058578109,2058578098,2058578099,2058578064,2058578048,2058578103,2058578069,2058578075,2058578068,2058578085,2058578110,2058578111,2058578114,2058578110,2058578081,2058578084,2058578077,2058578073,2058578084,2058578100,2058578104,2058578063,2058578083,2058578049,2058578065,2058578109,2058578105,2058578099,2058578105,2058578062,2058578069,2058578070,2058578065,2058578066,2058578047,2058578100,2058578107,2058578077,2058578062,2058578050,2058578113,2058578080,2058578065,2058578083,2058578095,2058578111,2058578096,2058578044,2058578116,2058578053,2058578084,2058578077,2058578118,2058578100,2058578072,2058578044,2058578073,2058578104,2058578117,2058578074,2058578069,2058578110,2058578050,2058578045,2058578045,2058578047,2058578047,2058578106,2058578064,2058578099,2058578095,2058578063,2058578067,2058578068,2058578049,2058578108,2058578098,2058578115,2058578099,2058578097,2058578106,2058578097,2058578116,2058578116,2058578110,2058578118,2058578099,2058578111,2058578106,2058578109,2058578101,2058578093,2058578077,2058578053,2058578061,2058578098,2058578050,2058578086,2058578104,2058578098,2058578113,2058578102,2058578065,2058578077,2058578082,2058578044,2058578050,2058578085,2058578117,2058578045,2058578117,2058578113,2058578082,2058578051,2058578110,2058578103,2058578096,2058578069,2058578052,2058578114,2058578046,2058578044,2058578047,2058578108,2058578083,2058578075,2058578077,2058578069,2058578050,2058578101,2058578063,2058578082,2058578052,2058578108,2058578106,2058578109,2058578112,2058578062,2058578071,2058578051,2058578047,2058578097,2058578062,2058578100,2058578048,2058578080,2058578080,2058578077,2058578047,2058578048,2058578096,2058578100,2058578118,2058578105,2058578096,2058578072,2058578085,2058578084,2058578061,2058578114,2058578044,2058578049,2058578053,2058578093,2058578064,2058578049,2058578083,2058578069,2058578073,2058578104,2058578080,2058578098,2058578103,2058578093,2058578049,2058578044,2058578099,2058578094,2058578070,2058578103,2058578070,2058578062,2058578078,2058578102,2058578104,2058578109,2058578068,2058578067,2058578108,2058578108,2058578076,2058578086,2058578053,2058578104,2058578093,2058578070,2058578105,2058578110,2058578094,2058578112,2058578086,2058578049,2058578101,2058578086,2058578108,2058578071,2058578095,2058578079,2058578097,2058578116,2058578111,2058578046,2058578103,2058578071,2058578067,2058578063,2058578096,2058578048,2058578079,2058578103,2058578068,2058578114,2058578079,2058578072,2058578102,2058578115,2058578053,2058578047,2058578084,2058578046,2058578110,2058578044,2058578108,2058578101,2058578078,2058578073,2058578086,2058578049,2058578107,2058578069,2058578077,2058578086,2058578079,2058578110,2058578048,2058578116,2058578101,2058578108,2058578081,2058578093,2058578113,2058578065,2058578045,2058578080,2058578109,2058578075,2058578097,2058578071,2058578049,2058578053,2058578078,2058578050,2058578075,2058578067,2058578083,2058578061,2058578116,2058578116,2058578075,2058578093,2058578116,2058578100,2058578093,2058578052,2058578085,2058578047,2058578095,2058578081,2058578045,2058578044,2058578101,2058578097,2058578110,2058578115,2058578096,2058578069,2058578053,2058578050,2058578112,2058578085,2058578104,2058578082,2058578073,2058578099,2058578081,2058578045,2058578079,2058578071,2058578080,2058578047,2058578113,2058578076,2058578082,2058578117,2058578086,2058578046,2058578099,2058578068,2058578074,2058578108,2058578064,2058578077,2058578115,2058578066,2058578074,2058578104,2058578082,2058578115,2058578117,2058578082,2058578117,2058578048,2058578053,2058578107,2058578079,2058578116,2058578081,2058578086,2058578064,2058577996];
+function decodePS2(raw){
+ const check=(v,m)=>{if(!v)throw Error(m);};
+ check(raw.length===8650752||raw.length===8388608,'Tamanho de Memory Card incompatível (8 MB).');
+ let a=raw;if(raw.length===8650752){a=new Uint8Array(8388608);for(let i=0,j=0;i<raw.length;i+=528,j+=512)a.set(raw.subarray(i,i+512),j);}
+ const v=new DataView(a.buffer,a.byteOffset,a.byteLength),u=o=>v.getUint32(o,true),h=o=>v.getUint16(o,true),str=b=>new TextDecoder('utf-8',{fatal:true}).decode(b).split('\0')[0];
+ check(str(a.subarray(0,28))==='Sony PS2 Memory Card Format ','Cabeçalho inválido.');
+ check(h(40)===512&&h(42)===2&&u(48)===8192,'Geometria incompatível.');
+ const base=u(52),max=u(56),root=u(60);check(base>0&&base+max<=8192&&root<max,'Superbloco inválido.');
+ function next(c){const fatIndex=Math.floor(c/256),indirect=u(80+4*Math.floor(fatIndex/256));check(indirect>0&&indirect<base,'IFC inválido.');const fat=u(indirect*1024+4*(fatIndex%256));check(fat>0&&fat<base,'FAT inválida.');const val=u(fat*1024+4*(c%256));check((val>>>31)===1,'Cluster não alocado.');return val&0x7fffffff;}
+ function chain(c,length){check(Number.isInteger(length)&&length>0&&length<=8388608,'Comprimento inválido.');const out=new Uint8Array(length),seen=new Set();let pos=0;while(pos<length){check(c<max&&!seen.has(c),'Cadeia de clusters inválida.');seen.add(c);const block=a.subarray((base+c)*1024,(base+c+1)*1024);out.set(block.subarray(0,Math.min(1024,length-pos)),pos);pos+=Math.min(1024,length-pos);c=next(c);}check(c===0x7fffffff,'Comprimento da cadeia divergente.');return out;}
+ function dir(c,n){check(n>0&&n<=8192,'Diretório inválido.');const b=chain(c,n*512),d=new DataView(b.buffer),entries=[];for(let i=0;i<n;i++){const o=i*512,mode=d.getUint16(o,true);if(!(mode&0x8000))continue;entries.push({mode,name:str(b.subarray(o+64,o+96)),size:d.getUint32(o+4,true),cluster:d.getUint32(o+16,true),day:b[o+28],month:b[o+29],year:d.getUint16(o+30,true)});}return entries;}
+ const opt='BASLUS-219422011OPT',entries=dir(root,u((base+root)*1024+4)),folders=entries.filter(x=>x.name===opt&&(x.mode&32));check(folders.length===1,'Option File BASLUS-219422011OPT não encontrado. Use o cartão com os elencos.');
+ const files=dir(folders[0].cluster,folders[0].size).filter(x=>x.name===opt&&(x.mode&16));check(files.length===1&&files[0].size===1120256,'Option File incompatível.');
+ const f=files[0],b=chain(f.cluster,f.size),d=new DataView(b.buffer),blocks=[12,5144,7608,12404,35232,664752,758672,770828,939456,1095092,1098748],sizes=[4852,2296,4782,22816,628680,93904,12144,168616,155624,2604,21284];
+ for(let i=1;i<blocks.length;i++){let k=0;for(let o=blocks[i];o+4<=blocks[i]+sizes[i];o+=4){d.setUint32(o,((d.getUint32(o,true)-PES2011_KEY[k]+PES2011_KEY.at(-1))^PES2011_KEY.at(-1))>>>0,true);k=(k+1)%PES2011_KEY.length;}}
+ const clubs={'Milan':[53,'A.C. MILAN'],'Ajax':[61,'AJAX'],'Olympiakos':[107,'OLYMPIACOS'],'PAOK':[109,'PAOK F.C.'],'Spartak Moscou':[118,'SPARTAK MOSCOW'],'Shakhtar Donetsk':[129,'SHAKHTAR DONETSK'],'Dínamo de Kiev':[130,'FC DYNAMO KYIV'],'Boca Juniors':[131,'C.A. BOCA JUNIORS'],'River Plate':[132,'RIVER PLATE'],'Internacional':[133,'INTERNACIONAL']};
+ const attributes=['Ataque','Defesa','Equilíbrio corporal','Resistência','Velocidade máxima','Aceleração','Resposta','Agilidade','Precisão do drible','Velocidade do drible','Precisão passe curto','Velocidade passe curto','Precisão passe longo','Velocidade passe longo','Precisão do chute','Força do chute','Técnica de chute','Precisão falta','Efeito','Cabeceio','Salto','Trabalho em equipe','Técnica','Agressividade','Mentalidade','Habilidade de goleiro'],positions=['GK','CWP','CB','SB','DMF','WB','CMF','SMF','AMF','WF','SS','CF'],rows=[],ids=new Set();
+ for(const [club,[i,expected]] of Object.entries(clubs)){
+  check(str(b.subarray(758672+88*i,758672+88*i+49))===expected,'Identidade do clube divergente no Option File: '+club+'. Use o CSV após conciliação.');
+  const shirts=new Set();for(let j=0;j<32;j++){const id=d.getUint16(671182+2*1725+64*i+2*j,true);if(!id)continue;check(!ids.has(id),'ID duplicado no elenco: '+id);ids.add(id);check(id<5070||(id>=32768&&id<32952),'ID fora do formato PES 2011.');const o=id>=32768?12404+124*(id-32768):35232+124*id;const name=new TextDecoder('utf-16le',{fatal:true}).decode(b.subarray(o,o+32)).split('\0')[0].trim(),shirt=b[664752+1725+32*i+j]+1,pos=(d.getUint16(o+53,true)>>4)&15;check(name&&pos<=12&&shirt<=99&&!shirts.has(shirt),'Jogador ou camisa inválida: '+club+' / '+id);shirts.add(shirt);const attrs=Object.fromEntries(attributes.map((k,i)=>[k,b[o+54+i]&127]));check(Object.values(attrs).every(x=>x>=1&&x<=99),'Atributo inválido: '+name);rows.push({club,name,position:positions[Math.max(0,pos-1)],pes_player_id:id,shirt_no:shirt,attrs});}
+  check(shirts.size>=16,'Elenco incompleto: '+club);
+ }
+ const date=String(f.year).padStart(4,'0')+'-'+String(f.month).padStart(2,'0')+'-'+String(f.day).padStart(2,'0');
+ check(f.year>=2000&&f.year<=2100&&Number.isFinite(Date.parse(date+'T00:00:00Z'))&&new Date(date+'T00:00:00Z').toISOString().slice(0,10)===date,'Data do Option File inválida.');
+ return {rows,hasAttributes:true,date};
+}
+
 let importDraft=null;
 function parseRosterCSV(raw){
  const text=String(raw).replace(/^\uFEFF/,'');
@@ -772,7 +824,7 @@ function rosterConfirmationBlock(draft,p){
  if(data.transfer_offers.some(x=>['pendente','aceita'].includes(x.status)))issues.push('Resolva as propostas pendentes ou aceitas.');
  for(const club of activeClubs()){const n=draft.parsed.rows.filter(x=>x.club===club.name).length;if(n<16||n>32)issues.push(club.name+': o arquivo completo deve ter de 16 a 32 jogadores.');}
  if(issues.length)return '<div class="panel-body">'+issues.map(x=>notice(x)).join('')+'</div>';
- return '<div class="panel-body"><form id="applyRosterImportForm"><p><strong>Confirmação definitiva</strong></p><p>Use apenas o save atualizado, da mesma origem. Cadastros ausentes serão inativados; os gols e resultados históricos permanecerão. Alterações exigem data posterior à última referência registrada.</p><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="reviewed" required style="width:auto"> Conferi a prévia, os IDs PES e os jogadores ausentes.</label><div class="button-row"><button class="button gold" type="submit">Confirmar importação</button></div></form></div>';
+ return '<div class="panel-body"><form id="applyRosterImportForm"><p><strong>Confirmação definitiva</strong></p><p>Use apenas o save atualizado, da mesma origem e com o mesmo cadastro de IDs. A data do Memory Card depende do relógio do console/emulador. Cadastros ausentes serão inativados; os gols e resultados históricos permanecerão. Alterações exigem data posterior à última referência registrada.</p><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="reviewed" required style="width:auto"> Conferi a prévia, os IDs PES e os jogadores ausentes.</label><div class="button-row"><button class="button gold" type="submit">Confirmar importação</button></div></form></div>';
 }
 async function applyRosterDraft(form){
  const draft=importDraft;
@@ -790,7 +842,7 @@ async function applyRosterDraft(form){
 function importPreviewPanel(){
  if(!isAdmin())return '';
  const draft=importDraft&&importDraft.owner===currentUser?.id?importDraft:null;
- const form='<section class="panel"><header class="panel-head"><h3>Central de importação de saves</h3></header><div class="panel-body"><p>Confira o CSV extraído do PES 2011 e confirme somente após revisar todas as diferenças.</p><form id="rosterPreviewForm"><label>CSV de elencos ou atributos<input type="file" name="roster" accept=".csv,text/csv" required></label><label>Data do save<input type="date" name="saveDate" required></label><div class="button-row"><button type="submit" class="button gold">Analisar arquivo</button>'+(draft?'<button type="button" class="button xsmall" data-action="clearRosterPreview">Limpar análise</button>':'')+'</div></form><p class="muted small">Aceita o CSV de elencos ou o CSV com 26 atributos. Arquivos binários .ps2 ainda precisam de extração externa. A atualização exige confirmação explícita e validação no servidor.</p></div></section>';
+ const form='<section class="panel"><header class="panel-head"><h3>Central de importação de saves</h3></header><div class="panel-body"><p>Selecione o Memory Card do PES 2011 ou um CSV extraído. Confirme somente após revisar todas as diferenças.</p><form id="rosterPreviewForm"><label>Memory Card (.ps2) ou CSV<input type="file" name="roster" accept=".ps2,.csv,text/csv" required></label><label>Data do save (obrigatória para CSV)<input type="date" name="saveDate"></label><div class="button-row"><button type="submit" class="button gold">Analisar arquivo</button>'+(draft?'<button type="button" class="button xsmall" data-action="clearRosterPreview">Limpar análise</button>':'')+'</div></form><p class="muted small">Aceita o Memory Card de 8 MB com Option File BASLUS-219422011OPT e os dez clubes atuais, ou CSV de elencos/atributos. A data do .ps2 é lida do próprio Option File. O cartão é lido localmente, sem envio do binário ao servidor. A atualização exige confirmação explícita e validação no servidor.</p></div></section>';
  if(!draft)return form;
  const p=rosterImportPreview(draft.parsed,data.players,data.clubs);
  const oldClub=x=>x?data.clubs.find(c=>c.id===x.club_id)?.name||'—':'—';
@@ -801,10 +853,11 @@ function importPreviewPanel(){
 async function readRosterPreview(form){
  if(!isAdmin())return inform('Somente administração.','error');
  const file=form.elements.roster.files?.[0],date=form.elements.saveDate.value,owner=currentUser.id;
- if(!file||!date)return inform('Selecione o CSV e a data do save.','error');
- if(!/\.csv$/i.test(file.name)||file.size>2*1024*1024)return inform('Envie um CSV de até 2 MB.','error');
+ if(!file)return inform('Selecione o Memory Card ou CSV.','error');
+ const binary=/\.ps2$/i.test(file.name);
+ if(binary?![8650752,8388608].includes(file.size):(!/\.csv$/i.test(file.name)||file.size>2*1024*1024||!date))return inform('Envie um Memory Card PS2 de 8 MB ou um CSV de até 2 MB com a data do save.','error');
  importDraft=null;
- try{const parsed=parseRosterCSV(await file.text());if(!isAdmin()||currentUser?.id!==owner)return;importDraft={parsed,filename:file.name,date,owner,expected:rosterExpectedSnapshot(data.players,data.clubs)};render();}catch(e){render();inform(e.message,'error');}
+ try{const parsed=binary?decodePS2(new Uint8Array(await file.arrayBuffer())):parseRosterCSV(await file.text());if(!isAdmin()||currentUser?.id!==owner)return;if(binary&&date&&date!==parsed.date)throw Error('Data informada diverge da data do Option File: '+parsed.date);importDraft={parsed,filename:file.name,date:binary?parsed.date:date,owner,expected:rosterExpectedSnapshot(data.players,data.clubs)};render();}catch(e){render();inform(e.message,'error');}
 }
 function adminView(){if(!isAdmin())return notice('Apenas administradores.');
  const coaches=data.profiles.filter(p=>!p.is_admin&&p.access_status==='approved');
